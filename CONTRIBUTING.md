@@ -15,6 +15,8 @@ Thanks for helping improve the template. Start with [AGENTS.md](AGENTS.md): it p
 4. Run `mise run validate`. CI runs the same tasks.
 5. Open a pull request and fill in the template.
 
+`main` accepts changes only through pull requests whose `validate` checks pass, and every commit on it must be signed. Pull requests with unsigned commits are squash-merged. The diff preview comment shows what each change does to the rendered manifests.
+
 ## Reporting bugs and ideas
 
-Use the issue forms. For security problems, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Use the issue forms. For security problems, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.

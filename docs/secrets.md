@@ -43,7 +43,7 @@ shred -u ./site-deploy-key
 ```
 
 ESO rereads parameters according to each `ExternalSecret`'s `refreshInterval` (1 h). To force a refresh:
-`kubectl annotate externalsecret -n <ns> <nome> force-sync=$(date +%s) --overwrite`.
+`kubectl annotate externalsecret -n <ns> <name> force-sync=$(date +%s) --overwrite`.
 
 ## Notes
 
