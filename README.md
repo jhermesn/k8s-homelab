@@ -40,7 +40,7 @@ A request reaches the node without any open port: `cloudflared` keeps an outboun
 
 ### IRSA without EKS
 
-![IRSA without EKS: Ansible publishes the issuer and JWKS to a public S3 bucket; the kube-apiserver signs the pod's token; the pod exchanges it at AWS STS, which checks the signature against the bucket, and gets temporary credentials for SSM or S3](docs/assets/diagrams/irsa.drawio.svg)
+![IRSA without EKS: Ansible publishes the JWKS to a public S3 bucket; the kube-apiserver signs the pod's token; the pod exchanges it at AWS STS, which checks the signature against the bucket, and gets temporary credentials for SSM or S3](docs/assets/diagrams/irsa.drawio.svg)
 
 EKS hosts the OIDC discovery documents for you; here a public S3 bucket does it. The kube-apiserver signs ServiceAccount tokens with that bucket as issuer, and AWS STS trusts it through an IAM OIDC provider. Each component (External Secrets, the etcd backup job, cluster-autoscaler) assumes its own narrowly scoped role.
 
@@ -123,48 +123,68 @@ Wave is the Argo CD sync order. Add-ons are off by default.
 
 ## Requirements
 
-- A clean machine with Ubuntu 26.04 LTS or newer (the template rebuilds it from scratch) and SSH key access.
+**Node**
+
+- A clean machine with Ubuntu 26.04 LTS or newer (the template rebuilds it from scratch), SSH key access and a user with `sudo`.
+- [Tailscale](https://tailscale.com/download/linux) installed and logged in (`sudo tailscale up`). Copier asks for the address that `tailscale ip -4` prints. Turn on [Disable key expiry](https://tailscale.com/kb/1028/key-expiry) for the machine: keys expire after 180 days by default, and the API server is reached at that address.
+- With full-disk encryption (LUKS), every reboot waits for the passphrase at the console. Plan for physical access, or install without it.
+
+**Accounts**
+
 - An AWS account with **account-level Block Public Access turned off for policies only**: the OIDC bucket needs public read on its two discovery objects. ACLs stay blocked.
 - A DNS zone on Cloudflare. One API token with `Account > Cloudflare Tunnel Edit`, `Account > Access: Apps and Policies Edit` and `Zone > DNS Write` for Terraform, and another with only `Zone > DNS Write` and `Zone > Zone Read` for cert-manager (names as in [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)).
-- A tailnet with a tag for the workers (default `tag:k8s-worker`, variable `tailscale_advertise_tags`). Use an **ephemeral, pre-approved** auth key or an OAuth client secret (`tskey-client-*`).
-- On your machine: [uv](https://docs.astral.sh/uv/) (to run Copier), [mise](https://mise.jdx.dev) and the AWS CLI with SSO. `mise install` in a template checkout installs Terraform, Ansible (with `boto3`), `kustomize` and the linters at the versions CI uses.
-- `terraform plan` logs end up in GitHub Actions, so keep the site repository **private**.
+- For Spot workers, a tailnet tag (default `tag:k8s-worker`, variable `tailscale_advertise_tags`) and an **ephemeral, pre-approved** auth key or an OAuth client secret (`tskey-client-*`).
+
+**Your machine**
+
+- [uv](https://docs.astral.sh/uv/) (runs Copier), [mise](https://mise.jdx.dev), [Terraform](https://developer.hashicorp.com/terraform/install) 1.10 or newer, the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) and the AWS CLI with administrator credentials (`aws login` or SSO).
 
 ## Bootstrap
 
-1. **Generate the site** from a release tag. Copier asks for the domain, AWS account, Cloudflare IDs and node address:
+1. **Generate the site** from a [release tag](https://github.com/jhermesn/k8s-homelab/releases). Copier asks for the domain, AWS account, Cloudflare IDs and node addresses. Create the private repository, but do not push yet: a push to `main` runs Terraform, which needs steps 2 and 3.
    ```sh
    uvx copier copy --vcs-ref <tag> gh:jhermesn/k8s-homelab homelab-site
    cd homelab-site && git init -b main && git add . && git commit -m "feat: create the site"
-   gh repo create <owner>/homelab-site --private --source . --push
+   gh repo create <owner>/homelab-site --private --source .
    ```
-2. **State and GitHub OIDC**, once, with AWS admin credentials and the GitHub CLI logged in (`gh auth login`; the stack reads the repository's OIDC subject format from the GitHub API):
+   Keep the repository **private**: `terraform plan` output ends up in its GitHub Actions logs.
+2. **State, KMS key and GitHub OIDC roles**, once, from your machine. The last command sets the variables the workflow reads:
    ```sh
    cd terraform/bootstrap && terraform init && terraform apply
+   terraform output -raw github_variables | gh variable set -f - -R <owner>/homelab-site
    ```
-   Keep the local `terraform.tfstate` out of Git. An AWS account holds one GitHub Actions OIDC provider; if another project already created it, answer `aws_github_oidc_exists: true` in Copier and the stack reuses it.
-3. **Site repository settings on GitHub:**
-   - variables `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY` and `TF_STATE_BUCKET`, from the outputs of step 2;
-   - a `production` environment with required reviewers.
-4. **Cloudflare token for Terraform** in SSM (see [docs/secrets.md](docs/secrets.md)). Then open a pull request (the workflow runs the plan) and merge it (the workflow applies `aws` and `cloudflare`).
-5. **Manual secrets** in SSM: [docs/secrets.md](docs/secrets.md).
-6. **Control plane**, from a checkout of the template at the same tag:
+   Keep the local `terraform.tfstate` out of Git and back it up. An AWS account holds one GitHub Actions OIDC provider; if another project already created it, answer `aws_github_oidc_exists: true` in Copier and the stack reuses it.
+3. **Cloudflare token for Terraform** in SSM: `<prefix>/terraform/cloudflare-api-token` ([how to write a parameter](docs/secrets.md#populate-or-rotate)).
+4. **Push** with `git push -u origin main`. The workflow applies the `aws` and `cloudflare` stacks. Later changes go through pull requests, where the workflow writes the plan to the job summary and the merge applies it. GitHub offers required reviewers on the `production` environment only for public repositories on the Free, Pro and Team plans, so on those the merge is the approval.
+5. **Manual secrets** in SSM, now that the parameters exist: the rows marked "you" in [docs/secrets.md](docs/secrets.md#parameters).
+6. **Control plane**, from a checkout of the template at the same tag. Add `-K` to `ansible-playbook` if `sudo` asks for a password on the node:
    ```sh
-   mise install
+   git clone --branch <tag> https://github.com/jhermesn/k8s-homelab.git && cd k8s-homelab
+   mise trust && mise install
    cd ansible
-   ansible-galaxy collection install -r requirements.yml -p .collections
-   ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml
-   # The first run installs Tailscale and stops for login: run `sudo tailscale up` on the host, then run it again.
-   ansible-playbook -i <site>/ansible/inventory.yml playbooks/bootstrap-gitops.yml
+   mise exec -- ansible-galaxy collection install -r requirements.yml -p .collections
+   mise exec -- ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml
+   mise exec -- ansible-playbook -i <site>/ansible/inventory.yml playbooks/bootstrap-gitops.yml
    ```
    The bootstrap installs only Cilium, Argo CD and the root Application. From then on Argo CD takes over, including itself and Cilium.
-7. **Close SSH to the LAN.** The first runs reach the node over the LAN because Tailscale is not up yet. Once SSH over the tailnet works in a second session, set `ssh_only_via_tailscale: true` in `<site>/ansible/group_vars/all.yml` and run `site.yml` again; the firewall then allows SSH only on `tailscale0`.
+7. **Watch it converge**, on the node. Applications appear wave by wave until every one is `Synced` and `Healthy`:
+   ```sh
+   kubectl get applications -n argocd -w
+   ```
+   If one stays behind, `kubectl describe application <name> -n argocd` shows the error under `Operation State`.
 8. **Open** `https://argocd.<domain>`, behind Cloudflare Access. The initial password is in
    `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+9. **Close SSH to the LAN.** Once SSH over the tailnet works in a second session, point `ansible_host` at the Tailscale address, set `ssh_only_via_tailscale: true` in `<site>/ansible/group_vars/all.yml` and run `site.yml` again; the firewall then allows SSH only on `tailscale0`.
 
 ### Your own apps
 
-Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<name>`, with `restricted` PSA and the Kyverno policies. Start from `apps/hello` in your site (canary Rollout, HTTPRoute, CiliumNetworkPolicy) and publish the hostname in `cloudflare.hostnames`.
+Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<name>`, with `restricted` PSA and the Kyverno policies. To add one, in a pull request to the site:
+
+1. Copy `apps/hello` (canary Rollout, HTTPRoute, CiliumNetworkPolicy) to `apps/<name>/` and adapt it.
+2. If it needs a secret, write the value to SSM under `<prefix>/apps/<name>/` and add an `ExternalSecret` that reads it from the `aws-ssm` ClusterSecretStore ([example](docs/secrets.md#application-secrets)). Only the reference goes in Git.
+3. Publish the hostname in `cloudflare.hostnames` (`cluster-config.yaml`); `access: true` puts it behind the Cloudflare Access login.
+
+The merge creates the DNS record and Argo CD deploys the app.
 
 ### Turning components on or off
 
