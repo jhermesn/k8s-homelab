@@ -20,8 +20,10 @@ etcd stores Secrets encrypted with secretbox (`EncryptionConfiguration`).
 | `<prefix>/spot-worker/kubeadm-token` | `join-token` CronJob in kube-system (rotates every 12 h) | automatic | Spot worker user data |
 | `<prefix>/spot-worker/kubeadm-ca-cert-hash` | Ansible (`String`, not a secret) | automatic | Spot worker user data |
 
-Placeholders start with `CHANGE_ME`, and Terraform ignores value changes
-(`ignore_changes`). The actual value **never passes through tfvars or state**.
+Parameters that you populate start as `CHANGE_ME`. Terraform writes that placeholder through a
+write-only argument (`value_wo`) and never reads the value back, so what you set **stays out of tfvars
+and state**. The two values that Terraform generates, the tunnel token and the encryption key, are in
+the state, in the private KMS-encrypted bucket.
 
 ## Populate or rotate
 
