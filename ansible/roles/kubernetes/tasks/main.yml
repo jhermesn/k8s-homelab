@@ -35,6 +35,12 @@
   loop: "{{ k8s_packages }}"
   when: item not in ansible_facts.packages
 
+# crictl, used by the kubeadm handlers; the kubeadm package no longer depends on it.
+- name: Install cri-tools from the Kubernetes repository
+  ansible.builtin.apt:
+    name: cri-tools
+    state: present
+
 - name: Hold Kubernetes packages
   ansible.builtin.dpkg_selections:
     name: "{{ item }}"
