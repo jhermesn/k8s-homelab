@@ -1,0 +1,4 @@
+apiVersion: v2
+name: cert-manager-config
+description: ClusterIssuer Let's Encrypt (DNS-01 Cloudflare) com token via External Secrets
+version: 0.1.0

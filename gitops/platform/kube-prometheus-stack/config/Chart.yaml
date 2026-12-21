@@ -1,0 +1,4 @@
+apiVersion: v2
+name: kube-prometheus-stack-config
+description: PodMonitors do Cilium/Hubble e reaproveitamento dos exporters do k8s-monitoring
+version: 0.1.0

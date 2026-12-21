@@ -1,0 +1,73 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
+  "timezone": "America/Sao_Paulo",
+  "schedule": ["before 9am on monday"],
+  "labels": ["dependencies"],
+  "helm-values": {
+    "managerFilePatterns": ["/^gitops/.+/values\\.ya?ml$/"]
+  },
+  "kubernetes": {
+    "managerFilePatterns": ["/^gitops/.+/manifests/.+\\.ya?ml$/", "/^site-example/apps/.+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Charts do app-of-apps: comentário '# renovate:' acima de 'version:' (gitops/root/values.yaml)",
+      "managerFilePatterns": ["/^gitops/root/values\\.yaml$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s+version: \"?(?<currentValue>[^\"\\s]+)\"?"]
+    },
+    {
+      "customType": "regex",
+      "description": "Versões com comentário '# renovate:' (Ansible defaults, env de workflows)",
+      "managerFilePatterns": ["/^ansible/roles/.+/defaults/main\\.yml$/", "/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+: \"?(?<currentValue>[^\"\\s]+)\"?"],
+      "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.+)${{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Imagens pinadas por digest nos templates Helm locais (config/) e labs",
+      "managerFilePatterns": ["/^gitops/.+/config/templates/.+\\.yaml$/"],
+      "matchStrings": ["image: (?<depName>[^\\s:@]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Manifests remotos em kustomizations (Gateway API CRDs, local-path-provisioner)",
+      "managerFilePatterns": ["/^gitops/.+/manifests/kustomization\\.yaml$/"],
+      "matchStrings": [
+        "https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/(?<currentValue>v[^/]+)/",
+        "https://raw\\.githubusercontent\\.com/(?<depName>[^/]+/[^/]+)/(?<currentValue>v[^/]+)/"
+      ],
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Binários com sha256 ao lado: o PR precisa do checksum novo antes do merge",
+      "matchDepNames": ["etcd-io/etcd", "helm/helm", "yannh/kubeconform", "kubernetes-sigs/kustomize"],
+      "prBodyNotes": ["⚠️ Atualize o `*_SHA256`/`*_sha256` correspondente (arquivo de checksums do release) antes do merge."]
+    },
+    {
+      "description": "Acompanham a minor do Kubernetes: sobem junto com o upgrade do cluster (docs/runbooks/upgrade.md)",
+      "matchPackageNames": ["registry.k8s.io/autoscaling/cluster-autoscaler", "registry.k8s.io/etcd", "etcd-io/etcd"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "Gateway API: só a versão que o Cilium implementa (ver comentário na kustomization)",
+      "matchDepNames": ["kubernetes-sigs/gateway-api"],
+      "enabled": false
+    },
+    {
+      "description": "Istio: os 4 charts sobem juntos",
+      "matchDepNames": ["base", "istiod", "cni", "ztunnel"],
+      "groupName": "istio"
+    },
+    {
+      "description": "Argo: grupo único",
+      "matchDepNames": ["argo-cd", "argo-rollouts"],
+      "groupName": "argo"
+    }
+  ]
+}

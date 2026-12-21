@@ -1,0 +1,329 @@
+# Defaults do template. O site sobrescreve com cluster-config.yaml
+# (valueFile do Application raiz). Chaves espelham site-example/cluster-config.yaml.
+template:
+  repoURL: ""
+  revision: main
+site:
+  repoURL: ""
+  revision: main
+
+cluster:
+  name: k8s-homelab
+  domain: example.com
+  apiEndpoint: ""
+  dualStack: true
+
+aws:
+  accountId: ""
+  region: ""
+  ssmPrefix: /k8s-homelab
+  spotWorkers:
+    enabled: false
+
+grafanaCloud:
+  enabled: false
+
+# Componentes. Cada um vira um Application com sync-wave (ordem de subida):
+#   -5 CRDs | -4 CNI + Argo CD | -3 segredos | -2 base (certs, storage, policy engine)
+#   -1 políticas + gateway | 0 plataforma | 1 observabilidade OTLP | 2 apps do site
+# Campos:
+#   chart        -> Helm chart upstream (repo/name/version; Renovate atualiza via comentário)
+#   dir          -> gitops/platform/<dir>/ (values.yaml, manifests/ ou config/)
+#   manifests    -> aplica gitops/platform/<dir>/manifests (kustomize ou YAML puro)
+#   config       -> chart local gitops/platform/<dir>/config com valores do site
+#   psa          -> nível Pod Security do namespace (privileged | baseline | restricted)
+#   project      -> AppProject (platform | labs)
+#   requires     -> só renderiza se a chave do site for true (ex.: grafanaCloud.enabled)
+#   protect      -> sem finalizer de cascata (desligar não apaga CNI/Argo por engano)
+components:
+  gatewayApiCrds:
+    enabled: true
+    wave: -5
+    dir: gateway-api-crds
+    namespace: default
+    manifests: true
+    protect: true
+
+  cilium:
+    enabled: true
+    wave: -4
+    dir: cilium
+    namespace: kube-system
+    protect: true
+    chart:
+      repo: https://helm.cilium.io
+      name: cilium
+      # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
+      version: 1.20.6
+
+  argocd:
+    enabled: true
+    wave: -4
+    dir: argocd
+    namespace: argocd
+    psa: baseline
+    protect: true
+    chart:
+      repo: https://argoproj.github.io/argo-helm
+      name: argo-cd
+      # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
+      version: 10.20.12
+
+  externalSecrets:
+    enabled: true
+    wave: -3
+    dir: external-secrets
+    namespace: external-secrets
+    psa: restricted
+    config: true
+    chart:
+      repo: https://charts.external-secrets.io
+      name: external-secrets
+      # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
+      version: 2.15.0
+
+  certManager:
+    enabled: true
+    wave: -2
+    dir: cert-manager
+    namespace: cert-manager
+    psa: restricted
+    config: true
+    chart:
+      repo: https://charts.jetstack.io
+      name: cert-manager
+      # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
+      version: v1.22.0
+
+  localPathProvisioner:
+    enabled: true
+    wave: -2
+    dir: local-path-provisioner
+    namespace: local-path-storage
+    psa: privileged # helper pods montam hostPath
+    manifests: true
+
+  kyverno:
+    enabled: true
+    wave: -2
+    dir: kyverno
+    namespace: kyverno
+    psa: restricted
+    chart:
+      repo: https://kyverno.github.io/kyverno
+      name: kyverno
+      # renovate: datasource=helm depName=kyverno registryUrl=https://kyverno.github.io/kyverno
+      version: 3.10.0
+
+  kyvernoPolicies:
+    enabled: true
+    wave: -1
+    dir: kyverno-policies
+    namespace: kyverno
+    manifests: true
+
+  gateway:
+    enabled: true
+    wave: -1
+    dir: gateway
+    namespace: gateway
+    psa: restricted
+    config: true
+
+  cloudflared:
+    enabled: true
+    wave: 0
+    dir: cloudflared
+    namespace: cloudflare-tunnel
+    psa: privileged # hostNetwork para alcançar o Envoy do Gateway em 127.0.0.1
+    config: true
+
+  # Snapshot diário do etcd + PKI para o S3 (IRSA, só PutObject).
+  etcdBackup:
+    enabled: true
+    wave: 0
+    dir: etcd-backup
+    namespace: kube-system
+    config: true
+
+  clusterAutoscaler:
+    enabled: true
+    wave: 0
+    dir: cluster-autoscaler
+    namespace: kube-system
+    requires: aws.spotWorkers.enabled
+    chart:
+      repo: https://kubernetes.github.io/autoscaler
+      name: cluster-autoscaler
+      # renovate: datasource=helm depName=cluster-autoscaler registryUrl=https://kubernetes.github.io/autoscaler
+      version: 9.61.0
+
+  awsNodeTerminationHandler:
+    enabled: true
+    wave: 0
+    dir: aws-node-termination-handler
+    namespace: kube-system
+    requires: aws.spotWorkers.enabled
+    chart:
+      # OCI: o Argo CD precisa do repo declarado com enableOCI (gitops/platform/argocd/values.yaml)
+      repo: public.ecr.aws/aws-ec2/helm
+      name: aws-node-termination-handler
+      # renovate: datasource=docker depName=public.ecr.aws/aws-ec2/helm/aws-node-termination-handler
+      version: 0.27.7
+
+  trivyOperator:
+    enabled: true
+    wave: 0
+    dir: trivy-operator
+    namespace: trivy-system
+    psa: privileged # node-collector (CIS) monta paths do host
+    chart:
+      repo: https://aquasecurity.github.io/helm-charts/
+      name: trivy-operator
+      # renovate: datasource=helm depName=trivy-operator registryUrl=https://aquasecurity.github.io/helm-charts/
+      version: 0.39.0
+
+  grafanaK8sMonitoring:
+    enabled: true
+    wave: 0
+    dir: grafana-k8s-monitoring
+    namespace: monitoring
+    psa: privileged # node-exporter (hostNetwork/hostPID) e leitura de logs do host
+    requires: grafanaCloud.enabled
+    config: true
+    chart:
+      repo: https://grafana.github.io/helm-charts
+      name: k8s-monitoring
+      # renovate: datasource=helm depName=k8s-monitoring registryUrl=https://grafana.github.io/helm-charts
+      version: 4.6.4
+
+  kubePrometheusStack:
+    enabled: true
+    wave: 0
+    dir: kube-prometheus-stack
+    namespace: monitoring
+    psa: privileged
+    config: true
+    chart:
+      repo: https://prometheus-community.github.io/helm-charts
+      name: kube-prometheus-stack
+      # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
+      version: 96.9.1
+
+  opentelemetryCollector:
+    enabled: true
+    wave: 1
+    dir: opentelemetry-collector
+    namespace: monitoring
+    psa: privileged
+    chart:
+      repo: https://open-telemetry.github.io/opentelemetry-helm-charts
+      name: opentelemetry-collector
+      # renovate: datasource=helm depName=opentelemetry-collector registryUrl=https://open-telemetry.github.io/opentelemetry-helm-charts
+      version: 0.185.0
+
+  argoRollouts:
+    enabled: true
+    wave: 0
+    dir: argo-rollouts
+    namespace: argo-rollouts
+    psa: restricted
+    chart:
+      repo: https://argoproj.github.io/argo-helm
+      name: argo-rollouts
+      # renovate: datasource=helm depName=argo-rollouts registryUrl=https://argoproj.github.io/argo-helm
+      version: 2.44.1
+
+  # ---------------- labs (desligados por padrão; ligue no cluster-config.yaml do site)
+  falco:
+    enabled: false
+    wave: 0
+    project: labs
+    dir: falco
+    namespace: falco
+    psa: privileged
+    chart:
+      repo: https://falcosecurity.github.io/charts
+      name: falco
+      # renovate: datasource=helm depName=falco registryUrl=https://falcosecurity.github.io/charts
+      version: 9.2.2
+
+  istioBase:
+    enabled: false
+    wave: -1
+    project: labs
+    dir: istio-base
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://istio-release.storage.googleapis.com/charts
+      name: base
+      # renovate: datasource=helm depName=base registryUrl=https://istio-release.storage.googleapis.com/charts
+      version: 1.32.2
+
+  istiod:
+    enabled: false
+    wave: 0
+    project: labs
+    dir: istiod
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://istio-release.storage.googleapis.com/charts
+      name: istiod
+      # renovate: datasource=helm depName=istiod registryUrl=https://istio-release.storage.googleapis.com/charts
+      version: 1.32.2
+
+  istioCni:
+    enabled: false
+    wave: 0
+    project: labs
+    dir: istio-cni
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://istio-release.storage.googleapis.com/charts
+      name: cni
+      # renovate: datasource=helm depName=cni registryUrl=https://istio-release.storage.googleapis.com/charts
+      version: 1.32.2
+
+  ztunnel:
+    enabled: false
+    wave: 1
+    project: labs
+    dir: ztunnel
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://istio-release.storage.googleapis.com/charts
+      name: ztunnel
+      # renovate: datasource=helm depName=ztunnel registryUrl=https://istio-release.storage.googleapis.com/charts
+      version: 1.32.2
+
+  backstage:
+    enabled: false
+    wave: 1
+    project: labs
+    dir: backstage
+    namespace: backstage
+    psa: restricted
+    chart:
+      repo: https://backstage.github.io/charts
+      name: backstage
+      # renovate: datasource=helm depName=backstage registryUrl=https://backstage.github.io/charts
+      version: 2.13.0
+
+  netpolDemo:
+    enabled: false
+    wave: 1
+    project: labs
+    dir: netpol-demo
+    namespace: netpol-demo
+    psa: restricted
+    manifests: true
+
+# Apps do site: ApplicationSet sobre <site>/apps/* (um diretório = um app/namespace).
+apps:
+  enabled: true
+  wave: 2
+  path: apps

@@ -1,0 +1,23 @@
+# CNPA/CBA: portal de developer (catálogo, templates). Demo com SQLite em memória
+# (sem Postgres) para caber nos 12 GB. Site injeta baseUrl. Rota: backstage.<domain>.
+backstage:
+  image:
+    registry: ghcr.io
+    repository: backstage/backstage
+    tag: 1.55.2@sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3
+  appConfig:
+    backend:
+      database:
+        client: better-sqlite3
+        connection: ":memory:"
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile: {type: RuntimeDefault}
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities: {drop: ["ALL"]}
+postgresql:
+  enabled: false

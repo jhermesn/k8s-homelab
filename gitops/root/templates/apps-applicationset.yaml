@@ -1,0 +1,44 @@
+{{- if .Values.apps.enabled }}
+# Um diretório em <site>/apps/<nome> = um Application no namespace <nome>
+# (PSA restricted + políticas Kyverno em Enforce).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: site-apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .Values.apps.wave | quote }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: {{ .Values.site.repoURL }}
+        revision: {{ .Values.site.revision }}
+        directories:
+          - path: {{ .Values.apps.path }}/*
+  template:
+    metadata:
+      name: {{ `'app-{{ .path.basename }}'` }}
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: apps
+      source:
+        repoURL: {{ .Values.site.repoURL }}
+        targetRevision: {{ .Values.site.revision }}
+        path: {{ `'{{ .path.path }}'` }}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{ `'{{ .path.basename }}'` }}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        managedNamespaceMetadata:
+          labels:
+            {{- include "root.nsLabels" (dict "psa" "restricted" "tier" "apps") | nindent 12 }}
+{{- end }}

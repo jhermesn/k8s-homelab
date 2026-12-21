@@ -1,0 +1,67 @@
+# Argo CD enxuto para 12 GB: sem Dex/notifications, réplicas únicas.
+# TLS termina na Cloudflare; o tunnel fala HTTP com o Gateway.
+configs:
+  params:
+    server.insecure: true
+  cm:
+    admin.enabled: true
+    exec.enabled: false
+    timeout.reconciliation: 180s
+    # Sync waves do App of Apps só esperam o filho ficar Healthy com este
+    # health check (removido do core no Argo CD 1.8).
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+      end
+      return hs
+    # caBundle injetado em runtime (ESO, kube-prometheus-stack, Kyverno): não é drift.
+    resource.customizations.ignoreDifferences.admissionregistration.k8s.io_MutatingWebhookConfiguration: |
+      jqPathExpressions:
+        - '.webhooks[]?.clientConfig.caBundle'
+    resource.customizations.ignoreDifferences.admissionregistration.k8s.io_ValidatingWebhookConfiguration: |
+      jqPathExpressions:
+        - '.webhooks[]?.clientConfig.caBundle'
+    resource.customizations.ignoreDifferences.apiextensions.k8s.io_CustomResourceDefinition: |
+      jqPathExpressions:
+        - '.spec.conversion.webhook.clientConfig.caBundle'
+  repositories:
+    # Charts Helm em registry OCI precisam de enableOCI.
+    aws-ecr-helm:
+      name: aws-ecr-helm
+      type: helm
+      url: public.ecr.aws/aws-ec2/helm
+      enableOCI: "true"
+
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+controller:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 768Mi}
+repoServer:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+server:
+  resources:
+    requests: {cpu: 25m, memory: 64Mi}
+    limits: {memory: 256Mi}
+applicationSet:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 128Mi}
+redis:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

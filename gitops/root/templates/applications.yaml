@@ -1,0 +1,86 @@
+{{- range $name, $c := .Values.components }}
+{{- if eq (include "root.active" (dict "root" $.Values "c" $c)) "true" }}
+{{- $project := $c.project | default "platform" }}
+{{- $base := printf "gitops/platform/%s" $c.dir }}
+{{- if eq $project "labs" }}{{ $base = printf "gitops/labs/%s" $c.dir }}{{ end }}
+{{- $siteValues := include "root.values" (dict "name" $name "root" $) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $c.dir }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $c.wave | quote }}
+  {{- if not $c.protect }}
+  finalizers:
+    # Desligar o componente no cluster-config.yaml remove o Application E seus recursos (libera RAM).
+    - resources-finalizer.argocd.argoproj.io
+  {{- end }}
+  labels:
+    homelab.dev/component: {{ $name }}
+spec:
+  project: {{ $project }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $c.namespace }}
+  sources:
+    {{- with $c.chart }}
+    - repoURL: {{ .repo }}
+      chart: {{ .name }}
+      targetRevision: {{ .version | quote }}
+      helm:
+        releaseName: {{ $c.dir }}
+        ignoreMissingValueFiles: true
+        valueFiles:
+          - $template/{{ $base }}/values.yaml
+          # Ajustes do site sem fork: <site>/overrides/<dir>.yaml
+          - $site/overrides/{{ $c.dir }}.yaml
+        {{- if $siteValues }}
+        valuesObject:
+          {{- $siteValues | nindent 10 }}
+        {{- end }}
+    - repoURL: {{ $.Values.template.repoURL }}
+      targetRevision: {{ $.Values.template.revision }}
+      ref: template
+    - repoURL: {{ $.Values.site.repoURL }}
+      targetRevision: {{ $.Values.site.revision }}
+      ref: site
+    {{- end }}
+    {{- if $c.manifests }}
+    - repoURL: {{ $.Values.template.repoURL }}
+      targetRevision: {{ $.Values.template.revision }}
+      path: {{ $base }}/manifests
+    {{- end }}
+    {{- if $c.config }}
+    - repoURL: {{ $.Values.template.repoURL }}
+      targetRevision: {{ $.Values.template.revision }}
+      path: {{ $base }}/config
+      helm:
+        releaseName: {{ $c.dir }}-config
+        valuesObject:
+          {{- include "root.siteValues" $ | nindent 10 }}
+    {{- end }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - PruneLast=true
+    {{- if $c.psa }}
+    managedNamespaceMetadata:
+      labels:
+        {{- /* tier=platform: fora das políticas Kyverno (infra confiável/privilegiada). Labs restritos ficam sujeitos a elas. */}}
+        {{- $tier := ternary "platform" "labs" (or (eq $project "platform") (eq $c.psa "privileged")) }}
+        {{- include "root.nsLabels" (dict "psa" $c.psa "tier" $tier) | nindent 8 }}
+    {{- end }}
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
+{{- end }}

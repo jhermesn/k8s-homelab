@@ -1,0 +1,4 @@
+apiVersion: v2
+name: etcd-backup-config
+description: CronJob de snapshot do etcd (+ PKI) para o S3 via IRSA
+version: 0.1.0
