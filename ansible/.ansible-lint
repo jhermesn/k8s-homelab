@@ -1,0 +1,6 @@
+---
+profile: production
+exclude_paths:
+  - .collections/
+skip_list:
+  - var-naming[no-role-prefix] # variáveis compartilhadas entre roles (cfg.*, k8s_*)

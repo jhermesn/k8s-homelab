@@ -1,0 +1,78 @@
+---
+# One-shot: CNI e Argo CD precisam existir antes do GitOps. Depois disso o
+# Argo CD adota os dois releases (mesmos values) e passa a ser a fonte da verdade.
+- name: Diretório de trabalho
+  ansible.builtin.file:
+    path: "{{ gitops_bootstrap_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Copiar values e CRDs do template
+  ansible.builtin.copy:
+    src: "{{ gitops_template_root }}/gitops/platform/{{ item }}"
+    dest: "{{ gitops_bootstrap_dir }}/"
+    mode: "0600"
+  loop: [gateway-api-crds, cilium, argocd]
+
+- name: Gateway API CRDs (pré-requisito do Cilium Gateway)
+  ansible.builtin.command: "{{ gitops_kubectl }} apply --server-side -k {{ gitops_bootstrap_dir }}/gateway-api-crds"
+  changed_when: true
+
+- name: Cilium
+  ansible.builtin.command: >-
+    {{ gitops_helm }} upgrade --install cilium {{ c.chart.name }}
+    --repo {{ c.chart.repo }} --version {{ c.chart.version }}
+    -n kube-system -f {{ gitops_bootstrap_dir }}/cilium/values.yaml
+    --set k8sServiceHost={{ cfg.cluster.apiEndpoint }}
+    --set cluster.name={{ cfg.cluster.name }}
+    --set ipv6.enabled={{ cfg.cluster.dualStack | bool | lower }}
+    --wait --timeout 10m
+  vars:
+    c: "{{ gitops_root_values.components.cilium }}"
+  changed_when: true
+
+- name: Argo CD
+  ansible.builtin.command: >-
+    {{ gitops_helm }} upgrade --install argocd {{ c.chart.name }}
+    --repo {{ c.chart.repo }} --version {{ c.chart.version }}
+    -n argocd --create-namespace -f {{ gitops_bootstrap_dir }}/argocd/values.yaml
+    --wait --timeout 10m
+  vars:
+    c: "{{ gitops_root_values.components.argocd }}"
+  changed_when: true
+
+- name: Deploy key do repo do site (SSM)
+  ansible.builtin.set_fact:
+    gitops_site_repo_key: "{{ lookup('amazon.aws.ssm_parameter', gitops_site_repo_key_param, region=cfg.aws.region) }}"
+  when: cfg.site.repoURL is match('^(git@|ssh://)')
+  no_log: true
+  delegate_to: localhost
+  become: false
+
+- name: Secret do repositório do site
+  ansible.builtin.template:
+    src: site-repo-secret.yaml.j2
+    dest: "{{ gitops_bootstrap_dir }}/site-repo-secret.yaml"
+    mode: "0600"
+  when: gitops_site_repo_key is defined
+  no_log: true
+
+- name: Aplicar secret do repositório
+  ansible.builtin.command: "{{ gitops_kubectl }} apply -f {{ gitops_bootstrap_dir }}/site-repo-secret.yaml"
+  when: gitops_site_repo_key is defined
+  changed_when: true
+
+- name: Remover secret renderizado do disco
+  ansible.builtin.file:
+    path: "{{ gitops_bootstrap_dir }}/site-repo-secret.yaml"
+    state: absent
+
+- name: Application raiz
+  ansible.builtin.template:
+    src: root-app.yaml.j2
+    dest: "{{ gitops_bootstrap_dir }}/root-app.yaml"
+    mode: "0600"
+
+- name: Aplicar Application raiz
+  ansible.builtin.command: "{{ gitops_kubectl }} apply -f {{ gitops_bootstrap_dir }}/root-app.yaml"
+  changed_when: true

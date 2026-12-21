@@ -1,0 +1,3 @@
+---
+# SSH só pela tailnet. Ligue depois de validar `tailscale up` numa segunda sessão.
+ssh_only_via_tailscale: false

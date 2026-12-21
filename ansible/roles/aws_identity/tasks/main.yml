@@ -1,0 +1,39 @@
+---
+- name: Publicar discovery OIDC no S3
+  ansible.builtin.include_tasks: oidc-discovery.yml
+
+- name: ServiceAccounts de identidade dos jobs do host
+  ansible.builtin.template:
+    src: service-accounts.yaml.j2
+    dest: /etc/kubernetes/aws-identity-sa.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  register: aws_identity_sa_file
+
+- name: Aplicar ServiceAccounts
+  ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf apply -f /etc/kubernetes/aws-identity-sa.yaml
+  register: aws_identity_sa_apply
+  changed_when: "'configured' in aws_identity_sa_apply.stdout or 'created' in aws_identity_sa_apply.stdout"
+
+- name: Helper de credenciais (web identity)
+  ansible.builtin.template:
+    src: k8s-aws-env.sh.j2
+    dest: /usr/local/lib/k8s-aws-env.sh
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Scripts e units dos jobs
+  ansible.builtin.include_tasks: job.yml
+  loop: "{{ aws_identity_jobs | selectattr('enabled') | list }}"
+  vars:
+    aws_identity_jobs:
+      - name: etcd-backup
+        description: Backup do etcd para o S3
+        calendar: "{{ etcd_backup_on_calendar }}"
+        enabled: true
+      - name: join-token-publisher
+        description: Publica kubeadm join no SSM
+        calendar: "{{ join_token_on_calendar }}"
+        enabled: "{{ cfg.aws.spotWorkers.enabled | bool }}"

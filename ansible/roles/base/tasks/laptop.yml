@@ -1,0 +1,86 @@
+---
+# Notebook "clamshell" sempre na tomada servindo de nó.
+- name: Mascarar sleep/suspend/hibernate
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: true
+  loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+
+- name: Ignorar fechamento da tampa
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/logind.conf
+    regexp: '^#?HandleLidSwitch='
+    line: HandleLidSwitch=ignore
+  notify: Restart logind
+
+- name: Ferramentas de CPU (cpupower)
+  ansible.builtin.apt:
+    name: [linux-tools-common, linux-tools-generic, "linux-tools-{{ ansible_facts.kernel }}"]
+    state: present
+
+- name: Unit do governor performance
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/cpu-performance.service
+    content: |
+      [Unit]
+      Description=Set CPU governor to performance
+      After=multi-user.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/cpupower frequency-set -g performance
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Habilitar governor performance
+  ansible.builtin.systemd_service:
+    name: cpu-performance.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# SATA LPM com DIPM gera BadCRC/CommWake no link do SSD.
+- name: Boot params (SATA LPM)
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/99-homelab.cfg
+    content: |
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT ahci.mobile_lpm_policy=1"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Update grub
+
+# Root em LUKS: o crash kernel não destrava o disco sem senha e o nó fica
+# preso no initramfs em vez de reiniciar (kernel.panic=10 do kubelet).
+- name: Verificar kdump-tools
+  ansible.builtin.stat:
+    path: /lib/systemd/system/kdump-tools.service
+  register: base_kdump
+
+- name: Desabilitar kdump
+  ansible.builtin.systemd_service:
+    name: kdump-tools
+    enabled: false
+    state: stopped
+  when: base_kdump.stat.exists
+
+- name: Remover crashkernel= dos drop-ins do grub
+  ansible.builtin.shell: |
+    set -euo pipefail
+    changed=0
+    for f in /etc/default/grub.d/*.cfg; do
+      [ -f "$f" ] || continue
+      if grep -qE '^[^#].*crashkernel=' "$f"; then
+        sed -i 's/^\([^#].*crashkernel=.*\)$/#\1/' "$f"; changed=1
+      fi
+    done
+    echo "$changed"
+  args:
+    executable: /bin/bash
+  register: base_crashkernel
+  changed_when: base_crashkernel.stdout == "1"
+  notify: Update grub

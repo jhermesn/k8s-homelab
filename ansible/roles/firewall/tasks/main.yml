@@ -1,0 +1,57 @@
+---
+- name: Instalar UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Política padrão
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    default: "{{ item.policy }}"
+  loop:
+    - {direction: incoming, policy: deny}
+    - {direction: outgoing, policy: allow}
+
+- name: SSH pela LAN (até ssh_only_via_tailscale=true)
+  community.general.ufw:
+    rule: "{{ 'delete' if ssh_only_via_tailscale | bool else 'allow' }}"
+    name: OpenSSH
+  failed_when: false
+
+- name: SSH pela tailnet
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "22"
+    proto: tcp
+
+# Só o que nós da tailnet (workers Spot) precisam alcançar no control plane.
+# etcd, scheduler e controller-manager ficam em 127.0.0.1 (single control plane).
+- name: Portas Kubernetes/Cilium em tailscale0
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop:
+    - {port: "6443", proto: tcp, comment: kube-apiserver}
+    - {port: "10250", proto: tcp, comment: kubelet}
+    - {port: "8472", proto: udp, comment: cilium-vxlan}
+    - {port: "4240", proto: tcp, comment: cilium-health}
+    - {port: "4244", proto: tcp, comment: hubble-peer}
+
+# Pods (Alloy, Prometheus, Hubble relay) falam com serviços do próprio host
+# (kubelet, node-exporter, gateway em hostNetwork).
+- name: Tráfego dos pod CIDRs para o host
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+    comment: pod-cidr
+  loop: "{{ [cfg.cluster.network.podCIDRv4] + ([cfg.cluster.network.podCIDRv6] if cfg.cluster.dualStack | bool else []) }}"
+
+- name: Habilitar UFW
+  community.general.ufw:
+    state: enabled

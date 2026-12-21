@@ -1,0 +1,8 @@
+---
+gitops_bootstrap_dir: /root/gitops-bootstrap
+# Raiz do repo template no controller (este checkout).
+gitops_template_root: "{{ playbook_dir }}/../.."
+gitops_root_values: "{{ lookup('ansible.builtin.file', gitops_template_root + '/gitops/root/values.yaml') | from_yaml }}"
+gitops_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf
+gitops_helm: helm --kubeconfig /etc/kubernetes/admin.conf
+gitops_site_repo_key_param: "{{ cfg.aws.ssmPrefix }}/argocd/site-repo-ssh-key"

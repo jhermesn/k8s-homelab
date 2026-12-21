@@ -1,0 +1,20 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Uso: source /usr/local/lib/k8s-aws-env.sh <serviceaccount>
+# Mesmo fluxo do IRSA no EKS: token OIDC da SA -> AWS STS AssumeRoleWithWebIdentity.
+# O AWS CLI faz a troca sozinho a partir de AWS_ROLE_ARN + AWS_WEB_IDENTITY_TOKEN_FILE.
+set -euo pipefail
+_sa="$1"
+_kubectl="kubectl --kubeconfig /etc/kubernetes/admin.conf"
+# tmpfs, só root; sobrescrito a cada execução e expira em 15 min.
+install -d -m 0700 /run/k8s-aws
+_token_file="/run/k8s-aws/${_sa}.token"
+( umask 077; : > "$_token_file" )
+$_kubectl -n {{ aws_identity_namespace }} create token "$_sa" \
+  --audience sts.amazonaws.com --duration 15m > "$_token_file"
+AWS_ROLE_ARN="$($_kubectl -n {{ aws_identity_namespace }} get sa "$_sa" \
+  -o jsonpath='{.metadata.annotations.eks\.amazonaws\.com/role-arn}')"
+export AWS_ROLE_ARN
+export AWS_WEB_IDENTITY_TOKEN_FILE="$_token_file"
+export AWS_ROLE_SESSION_NAME="$(hostname)-${_sa}"
+export AWS_REGION="{{ cfg.aws.region }}"

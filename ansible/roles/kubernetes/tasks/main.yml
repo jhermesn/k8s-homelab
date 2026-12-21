@@ -1,0 +1,76 @@
+---
+- name: Keyring dir
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Chave do repo pkgs.k8s.io (por minor)
+  ansible.builtin.get_url:
+    url: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_minor }}/deb/Release.key"
+    dest: "/etc/apt/keyrings/kubernetes-{{ k8s_minor }}.asc"
+    mode: "0644"
+
+# Upgrade de minor (lab CKA): trocar cluster.kubernetesVersion e seguir docs/runbooks/upgrade.md.
+# O repo é por minor; o anterior sai para não misturar versões.
+- name: Repo apt Kubernetes
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/kubernetes.list
+    content: "deb [signed-by=/etc/apt/keyrings/kubernetes-{{ k8s_minor }}.asc] https://pkgs.k8s.io/core:/stable:/v{{ k8s_minor }}/deb/ /\n"
+    owner: root
+    group: root
+    mode: "0644"
+  register: k8s_repo
+
+# Só instala se ausente: upgrade de versão é manual (kubeadm upgrade plan/apply),
+# de propósito, para praticar o fluxo da CKA.
+- name: Checar pacotes instalados
+  ansible.builtin.package_facts:
+
+- name: Instalar kubelet/kubeadm/kubectl pinados
+  ansible.builtin.apt:
+    name: "{{ item }}={{ k8s_version }}-*"
+    state: present
+    update_cache: "{{ k8s_repo is changed }}"
+    allow_change_held_packages: true
+  loop: "{{ k8s_packages }}"
+  when: item not in ansible_facts.packages
+
+- name: Hold dos pacotes
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ k8s_packages }}"
+
+- name: Diretório versionado do etcd client
+  ansible.builtin.file:
+    path: "/opt/etcd-{{ etcd_client_version }}"
+    state: directory
+    mode: "0755"
+
+- name: Baixar etcdctl/etcdutl (snapshot/restore - CKA)
+  ansible.builtin.get_url:
+    url: "https://github.com/etcd-io/etcd/releases/download/v{{ etcd_client_version }}/etcd-v{{ etcd_client_version }}-linux-amd64.tar.gz"
+    dest: "/var/cache/etcd-v{{ etcd_client_version }}.tar.gz"
+    checksum: "sha256:{{ etcd_client_sha256 }}"
+    mode: "0644"
+
+- name: Extrair etcdctl/etcdutl
+  ansible.builtin.unarchive:
+    src: "/var/cache/etcd-v{{ etcd_client_version }}.tar.gz"
+    dest: "/opt/etcd-{{ etcd_client_version }}"
+    remote_src: true
+    extra_opts: [--strip-components=1, --wildcards, "*/etcdctl", "*/etcdutl"]
+    creates: "/opt/etcd-{{ etcd_client_version }}/etcdctl"
+
+- name: Links em /usr/local/bin
+  ansible.builtin.file:
+    src: "/opt/etcd-{{ etcd_client_version }}/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop: [etcdctl, etcdutl]
+
+- name: Kubelet habilitado
+  ansible.builtin.systemd_service:
+    name: kubelet
+    enabled: true

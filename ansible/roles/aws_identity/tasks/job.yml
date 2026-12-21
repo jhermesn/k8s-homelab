@@ -1,0 +1,26 @@
+---
+- name: "Script {{ item.name }}"
+  ansible.builtin.template:
+    src: "{{ item.name }}.sh.j2"
+    dest: "/usr/local/sbin/{{ item.name }}.sh"
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: "Units {{ item.name }}"
+  ansible.builtin.template:
+    src: "unit.{{ unit_ext }}.j2"
+    dest: "/etc/systemd/system/{{ item.name }}.{{ unit_ext }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [service, timer]
+  loop_control:
+    loop_var: unit_ext
+
+- name: "Timer {{ item.name }}"
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}.timer"
+    enabled: true
+    state: started
+    daemon_reload: true

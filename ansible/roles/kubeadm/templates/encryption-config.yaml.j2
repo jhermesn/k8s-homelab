@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# Secrets criptografados no etcd (CKS). A chave vem do SSM (gerada pelo
+# Terraform): sem ela, um snapshot do etcd restaurado é ilegível.
+apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+  - resources: [secrets]
+    providers:
+      - secretbox:
+          keys:
+            - name: key1
+              secret: "{{ kubeadm_encryption_key }}"
+      - identity: {}

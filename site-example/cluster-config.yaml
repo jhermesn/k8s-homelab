@@ -1,0 +1,73 @@
+# Configuração ÚNICA do site, lida por:
+#   - Argo CD  (valueFile do chart gitops/root, via $site/cluster-config.yaml)
+#   - Ansible  (include_vars -> cfg.*)
+#   - Terraform (yamldecode(file(...)) nos stacks aws/ e cloudflare/)
+# Nada aqui é segredo: segredos vivem no SSM Parameter Store (ver docs/secrets.md).
+# Repo do site deve ser PRIVADO (domínio, conta AWS, e-mails do Access).
+
+template:
+  repoURL: https://github.com/<OWNER>/k8s-homelab.git
+  # Pinar numa tag do template; o Renovate do site abre PR em release nova.
+  revision: main
+
+site:
+  # SSH + deploy key read-only (chave privada no SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
+  repoURL: git@github.com:<OWNER>/homelab-site.git
+  revision: main
+
+cluster:
+  name: k8s-homelab
+  domain: example.com
+  # Nome MagicDNS (ou IP 100.x) do control plane na Tailscale: alcançável
+  # pelo próprio nó e pelos workers Spot na AWS.
+  apiEndpoint: homelab.<TAILNET>.ts.net
+  # Upgrade de minor = lab da CKA (docs/runbooks/upgrade.md). Cilium precisa suportar a minor.
+  kubernetesVersion: "1.36.8"
+  dualStack: true
+  network:
+    podCIDRv4: 10.244.0.0/16
+    podCIDRv6: fd00:10:244::/56
+    serviceCIDRv4: 10.96.0.0/16
+    serviceCIDRv6: fd00:10:96::/112
+
+aws:
+  accountId: "<ACCOUNT_ID>"
+  region: <REGION>
+  ssmPrefix: /k8s-homelab
+  # Buckets: nomes globais únicos.
+  oidcBucket: <UNIQUE_PREFIX>-k8s-oidc
+  etcdBackupBucket: <UNIQUE_PREFIX>-k8s-etcd-backup
+  etcdBackupRetentionDays: 14
+  spotWorkers:
+    enabled: true
+    # Diversificar tipos aumenta a chance de capacidade Spot (price-capacity-optimized).
+    # >= 2 GiB: Cilium + kubelet + containerd não cabem com folga em 1 GiB.
+    instanceTypes: [t3.small, t3a.small, t3.medium, t3a.medium]
+    maxSize: 2
+    rootVolumeGiB: 20
+
+cloudflare:
+  accountId: "<CLOUDFLARE_ACCOUNT_ID>"
+  zoneId: "<CLOUDFLARE_ZONE_ID>"
+  tunnelName: k8s-homelab
+  # Quem passa pelo Zero Trust Access nas UIs (argocd, hubble, prometheus...).
+  accessEmails:
+    - you@example.com
+
+grafanaCloud:
+  enabled: false
+  metrics: {url: "https://prometheus-<REGION>.grafana.net./api/prom/push", username: "<ID>"}
+  logs: {url: "https://logs-<REGION>.grafana.net./loki/api/v1/push", username: "<ID>"}
+  otlp: {url: "https://otlp-gateway-<REGION>.grafana.net./otlp", username: "<ID>"}
+  fleetManagement: {url: "https://fleet-management-<REGION>.grafana.net", username: "<ID>"}
+
+# Liga/desliga componentes (defaults em gitops/root/values.yaml do template).
+# 12 GB de RAM: labs pesados desligados por padrão.
+components:
+  falco: {enabled: false}
+  istioBase: {enabled: false}
+  istiod: {enabled: false}
+  istioCni: {enabled: false}
+  ztunnel: {enabled: false}
+  backstage: {enabled: false}
+  netpolDemo: {enabled: false}
