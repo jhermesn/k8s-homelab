@@ -53,7 +53,6 @@ components:
     chart:
       repo: https://helm.cilium.io
       name: cilium
-      # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io
       version: 1.20.6
 
   argocd:
@@ -66,7 +65,6 @@ components:
     chart:
       repo: https://argoproj.github.io/argo-helm
       name: argo-cd
-      # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
       version: 10.20.12
 
   externalSecrets:
@@ -79,7 +77,6 @@ components:
     chart:
       repo: https://charts.external-secrets.io
       name: external-secrets
-      # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
       version: 2.15.0
 
   certManager:
@@ -92,7 +89,6 @@ components:
     chart:
       repo: https://charts.jetstack.io
       name: cert-manager
-      # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
       version: v1.22.0
 
   localPathProvisioner:
@@ -112,7 +108,6 @@ components:
     chart:
       repo: https://kyverno.github.io/kyverno
       name: kyverno
-      # renovate: datasource=helm depName=kyverno registryUrl=https://kyverno.github.io/kyverno
       version: 3.10.0
 
   kyvernoPolicies:
@@ -155,7 +150,6 @@ components:
     chart:
       repo: https://kubernetes.github.io/autoscaler
       name: cluster-autoscaler
-      # renovate: datasource=helm depName=cluster-autoscaler registryUrl=https://kubernetes.github.io/autoscaler
       version: 9.61.0
 
   awsNodeTerminationHandler:
@@ -168,7 +162,6 @@ components:
       # OCI: o Argo CD precisa do repo declarado com enableOCI (gitops/platform/argocd/values.yaml)
       repo: public.ecr.aws/aws-ec2/helm
       name: aws-node-termination-handler
-      # renovate: datasource=docker depName=public.ecr.aws/aws-ec2/helm/aws-node-termination-handler
       version: 0.27.7
 
   trivyOperator:
@@ -180,7 +173,6 @@ components:
     chart:
       repo: https://aquasecurity.github.io/helm-charts/
       name: trivy-operator
-      # renovate: datasource=helm depName=trivy-operator registryUrl=https://aquasecurity.github.io/helm-charts/
       version: 0.39.0
 
   grafanaK8sMonitoring:
@@ -194,7 +186,6 @@ components:
     chart:
       repo: https://grafana.github.io/helm-charts
       name: k8s-monitoring
-      # renovate: datasource=helm depName=k8s-monitoring registryUrl=https://grafana.github.io/helm-charts
       version: 4.6.4
 
   kubePrometheusStack:
@@ -207,7 +198,6 @@ components:
     chart:
       repo: https://prometheus-community.github.io/helm-charts
       name: kube-prometheus-stack
-      # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts
       version: 96.9.1
 
   opentelemetryCollector:
@@ -219,7 +209,6 @@ components:
     chart:
       repo: https://open-telemetry.github.io/opentelemetry-helm-charts
       name: opentelemetry-collector
-      # renovate: datasource=helm depName=opentelemetry-collector registryUrl=https://open-telemetry.github.io/opentelemetry-helm-charts
       version: 0.185.0
 
   argoRollouts:
@@ -231,7 +220,6 @@ components:
     chart:
       repo: https://argoproj.github.io/argo-helm
       name: argo-rollouts
-      # renovate: datasource=helm depName=argo-rollouts registryUrl=https://argoproj.github.io/argo-helm
       version: 2.44.1
 
   # ---------------- labs (desligados por padrão; ligue no cluster-config.yaml do site)
@@ -245,7 +233,6 @@ components:
     chart:
       repo: https://falcosecurity.github.io/charts
       name: falco
-      # renovate: datasource=helm depName=falco registryUrl=https://falcosecurity.github.io/charts
       version: 9.2.2
 
   istioBase:
@@ -258,7 +245,6 @@ components:
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: base
-      # renovate: datasource=helm depName=base registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   istiod:
@@ -271,7 +257,6 @@ components:
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: istiod
-      # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   istioCni:
@@ -284,7 +269,6 @@ components:
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: cni
-      # renovate: datasource=helm depName=cni registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   ztunnel:
@@ -297,7 +281,6 @@ components:
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: ztunnel
-      # renovate: datasource=helm depName=ztunnel registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   backstage:
@@ -310,7 +293,6 @@ components:
     chart:
       repo: https://backstage.github.io/charts
       name: backstage
-      # renovate: datasource=helm depName=backstage registryUrl=https://backstage.github.io/charts
       version: 2.13.0
 
 # Apps do site: ApplicationSet sobre <site>/apps/* (um diretório = um app/namespace).

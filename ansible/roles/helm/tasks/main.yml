@@ -8,14 +8,14 @@
 
 - name: Baixar helm (checksum pinado)
   ansible.builtin.get_url:
-    url: "https://get.helm.sh/helm-v{{ helm_version }}-linux-amd64.tar.gz"
-    dest: "/var/cache/helm-v{{ helm_version }}.tar.gz"
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: "/var/cache/helm-{{ helm_version }}.tar.gz"
     checksum: "sha256:{{ helm_sha256 }}"
     mode: "0644"
 
 - name: Extrair helm
   ansible.builtin.unarchive:
-    src: "/var/cache/helm-v{{ helm_version }}.tar.gz"
+    src: "/var/cache/helm-{{ helm_version }}.tar.gz"
     dest: "/opt/helm-{{ helm_version }}"
     remote_src: true
     extra_opts: [--strip-components=1, linux-amd64/helm]

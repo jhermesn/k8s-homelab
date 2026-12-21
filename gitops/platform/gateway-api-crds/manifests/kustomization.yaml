@@ -3,4 +3,4 @@ kind: Kustomization
 # Versão implementada pelo Cilium 1.20 (Documentation/conf.py: gateway_api_version).
 # Não subir além do que o Cilium suporta.
 resources:
-  - https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml
+  - https://github.com/kubernetes-sigs/gateway-api//config/crd?ref=v1.6.3
