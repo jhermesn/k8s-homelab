@@ -81,7 +81,7 @@ cat > /etc/default/kubelet <<KUBELET
 KUBELET_EXTRA_ARGS="--node-ip=$${NODE_IP} --provider-id=aws:///$${AZ}/$${INSTANCE_ID} --node-labels=node.kubernetes.io/lifecycle=spot"
 KUBELET
 
-# --- join: token rotated by ESO (PushSecret) and CA hash (Ansible).
+# --- join: token rotated by the join-token CronJob and CA hash (Ansible).
 # The hash validates discovery and prevents the worker from trusting a fake API server.
 kubeadm join "${api_endpoint}:6443" \
   --token "$(ssm "${join_token_param}")" \
