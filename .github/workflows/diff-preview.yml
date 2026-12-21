@@ -45,6 +45,8 @@ jobs:
           mise run preview:render . "$GITHUB_REPOSITORY"
           mise run preview:render ../base-branch "$GITHUB_REPOSITORY"
 
+      # The repo server keeps its memory limit from gitops/platform/argocd/values.yaml;
+      # the default 40 parallel renders exceed it and restart the container.
       - name: Diff the rendered manifests
         env:
           TARGET_BRANCH: refs/pull/${{ github.event.number }}/merge
@@ -54,6 +56,7 @@ jobs:
           --base-branch "$GITHUB_BASE_REF"
           --target-branch "$TARGET_BRANCH"
           --file-regex '^\.argocd-preview/'
+          --concurrency 8
           --argocd-config-dir target-branch/gitops/platform/argocd
           --argocd-chart-version "$(yq '.components.argocd.chart.version' target-branch/gitops/root/values.yaml)"
 
