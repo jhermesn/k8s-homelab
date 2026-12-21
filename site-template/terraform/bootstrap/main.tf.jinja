@@ -34,3 +34,14 @@ module "bootstrap" {
 output "bootstrap" {
   value = module.bootstrap
 }
+
+# terraform output -raw github_variables | gh variable set -f - -R {{ github_owner }}/{{ site_repo_name }}
+output "github_variables" {
+  description = "Repository variables read by .github/workflows/terraform.yml, in dotenv format"
+  value       = <<-EOT
+    AWS_REGION=${local.cfg.aws.region}
+    TF_STATE_BUCKET=${module.bootstrap.state_bucket_name}
+    AWS_ROLE_ARN_PLAN=${module.bootstrap.github_plan_role_arn}
+    AWS_ROLE_ARN_APPLY=${module.bootstrap.github_apply_role_arn}
+  EOT
+}

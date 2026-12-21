@@ -100,5 +100,5 @@ laptop_node:
   default: false
 
 _message_after_copy: |
-  Site generated in {{ _copier_conf.dst_path }}. Next: push it to a private repository,
-  then follow the Bootstrap section of the template README.
+  Site generated in {{ _copier_conf.dst_path }}. Next: follow the Bootstrap section of the
+  template README. Do not push to main before its Terraform bootstrap step.
