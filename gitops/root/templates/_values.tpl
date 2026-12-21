@@ -25,8 +25,8 @@ rbac:
   serviceAccount:
     annotations:
       eks.amazonaws.com/role-arn: {{ include "root.roleArn" (dict "root" .Values "name" "cluster-autoscaler") }}
+# The chart sets AWS_REGION from awsRegion.
 extraEnv:
-  AWS_REGION: {{ .Values.aws.region }}
   AWS_ROLE_ARN: {{ include "root.roleArn" (dict "root" .Values "name" "cluster-autoscaler") }}
 {{- end -}}
 
