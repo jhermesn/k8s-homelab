@@ -14,7 +14,7 @@
 ## How it is used
 
 1. Generate the site with Copier from a release tag: `uvx copier copy --vcs-ref <tag> gh:jhermesn/k8s-homelab <dir>`. It asks for the per-installation values and pins the site to that tag.
-2. Push the site to a new private repository and follow the bootstrap in the README.
+2. Follow the bootstrap in the README, which creates the private repository and pushes the site once its credentials exist.
 3. Take later releases with `copier update`, or merge the pull request that the site's Renovate opens for it.
 
 ## Non-goals

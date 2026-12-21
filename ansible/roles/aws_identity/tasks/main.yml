@@ -1,7 +1,7 @@
 ---
 # The remaining AWS identity resources are managed by GitOps. This role handles
 # host files only: the token signing key and cluster CA.
-- name: Publish OIDC discovery documents to S3
+- name: Publish the token signing keys (JWKS) to S3
   ansible.builtin.include_tasks: oidc-discovery.yml
 
 # kubeadm join --discovery-token-ca-cert-hash is the SHA-256 of the CA's SubjectPublicKeyInfo.
