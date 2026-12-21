@@ -46,9 +46,9 @@ EKS hosts the OIDC discovery documents for you; here a public S3 bucket does it.
 
 ### How a Spot worker joins
 
-![Spot worker join: External Secrets pushes a rotating join token to SSM and Ansible publishes the CA hash; cluster-autoscaler scales the ASG; the worker reads the token, hash and Tailscale key from SSM, runs tailscale up and joins the kube-apiserver over the tailnet](docs/assets/diagrams/spot-join.drawio.svg)
+![Spot worker join: a CronJob publishes a rotating join token to SSM and Ansible publishes the CA hash; cluster-autoscaler scales the ASG; the worker reads the token, hash and Tailscale key from SSM, runs tailscale up and joins the kube-apiserver over the tailnet](docs/assets/diagrams/spot-join.drawio.svg)
 
-The worker has no inbound rule at all. Its user data reads a join token that External Secrets rotates every 12 hours, the CA hash that pins the API server's identity, and an ephemeral Tailscale key; then it joins through the control plane's Tailscale IP.
+The worker has no inbound rule at all. Its user data reads a join token that a CronJob rotates every 12 hours, the CA hash that pins the API server's identity, and an ephemeral Tailscale key; then it joins through the control plane's Tailscale IP.
 
 ### Template and site
 
@@ -105,13 +105,13 @@ Wave is the Argo CD sync order. Add-ons are off by default.
 | Audit log, EncryptionConfiguration, PSA, kubelet hardening | Records API calls, encrypts Secrets in etcd, enforces pod security levels | always | – |
 | Gateway API CRDs + Cilium | Pod networking, Services without kube-proxy, network policy, the Gateway, and Hubble (flow logs and a service map UI) | on | -5/-4 |
 | Argo CD | Syncs every component and app from Git | on | -4 |
-| External Secrets | Copies secrets from SSM into Kubernetes Secrets and rotates the Spot join token | on | -3 |
+| External Secrets | Copies secrets from SSM into Kubernetes Secrets | on | -3 |
 | cert-manager | TLS certificates from Let's Encrypt through Cloudflare DNS-01 | on | -2 |
 | local-path-provisioner | Default StorageClass backed by the node's disk | on | -2 |
 | Kyverno + policies | Rejects `:latest` images, missing requests/limits and privileged pods | on | -2/-1 |
 | cloudflared | Outbound tunnel to Cloudflare | on | 0 |
 | etcd-backup | Nightly etcd snapshot and PKI copy to S3 | on | 0 |
-| cluster-autoscaler + Node Termination Handler | Adds Spot workers for pending pods and drains them before interruption | if `spotWorkers` | 0 |
+| cluster-autoscaler + Node Termination Handler | Adds Spot workers for pending pods, drains them before interruption, and rotates their join token | if `spotWorkers` | 0 |
 | Trivy Operator | Scans workloads for vulnerabilities and misconfiguration | on | 0 |
 | kube-prometheus-stack | Prometheus and Alertmanager, no Grafana, 2-day retention | on | 0 |
 | Grafana Cloud k8s-monitoring | Ships metrics and logs to Grafana Cloud | if `grafanaCloud` | 0 |

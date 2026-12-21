@@ -100,17 +100,10 @@ data "aws_iam_policy_document" "etcd_backup" {
 }
 
 data "aws_iam_policy_document" "join_token_publisher" {
-  # ESO PushSecret (gitops/platform/external-secrets/config/templates/join-token.yaml):
-  # Creates or updates only this parameter, tagged managed-by=external-secrets.
+  # join-token CronJob (gitops/platform/cluster-autoscaler/config): writes only this parameter.
   statement {
-    sid = "PushJoinToken"
-    actions = [
-      "ssm:GetParameter",
-      "ssm:PutParameter",
-      "ssm:AddTagsToResource",
-      "ssm:ListTagsForResource",
-      "ssm:RemoveTagsFromResource",
-    ]
+    sid       = "PushJoinToken"
+    actions   = ["ssm:GetParameter", "ssm:PutParameter"]
     resources = ["${local.ssm_arn}/spot-worker/kubeadm-token"]
   }
 
