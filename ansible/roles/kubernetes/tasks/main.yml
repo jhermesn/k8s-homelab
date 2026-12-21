@@ -50,14 +50,14 @@
 
 - name: Baixar etcdctl/etcdutl (snapshot/restore - CKA)
   ansible.builtin.get_url:
-    url: "https://github.com/etcd-io/etcd/releases/download/v{{ etcd_client_version }}/etcd-v{{ etcd_client_version }}-linux-amd64.tar.gz"
-    dest: "/var/cache/etcd-v{{ etcd_client_version }}.tar.gz"
+    url: "https://github.com/etcd-io/etcd/releases/download/{{ etcd_client_version }}/etcd-{{ etcd_client_version }}-linux-amd64.tar.gz"
+    dest: "/var/cache/etcd-{{ etcd_client_version }}.tar.gz"
     checksum: "sha256:{{ etcd_client_sha256 }}"
     mode: "0644"
 
 - name: Extrair etcdctl/etcdutl
   ansible.builtin.unarchive:
-    src: "/var/cache/etcd-v{{ etcd_client_version }}.tar.gz"
+    src: "/var/cache/etcd-{{ etcd_client_version }}.tar.gz"
     dest: "/opt/etcd-{{ etcd_client_version }}"
     remote_src: true
     extra_opts: [--strip-components=1, --wildcards, "*/etcdctl", "*/etcdutl"]

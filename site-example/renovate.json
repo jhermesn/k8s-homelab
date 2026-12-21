@@ -1,34 +1,24 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":dependencyDashboard", "docker:pinDigests"],
-  "timezone": "Etc/UTC",
   "schedule": ["before 9am on monday"],
   "kubernetes": {
-    "managerFilePatterns": ["/^apps/.+\\.ya?ml$/"]
-  },
-  "terraform": {
-    "managerFilePatterns": ["/^terraform/.+\\.tf$/"]
+    "managerFilePatterns": ["apps/**/*.yaml"]
   },
   "customManagers": [
     {
-      "customType": "regex",
-      "description": "Versão do template (cluster-config.yaml template.revision, pinada em tag)",
-      "managerFilePatterns": ["/^cluster-config\\.yaml$/"],
-      "matchStrings": ["repoURL: https://github\\.com/(?<depName>[^/]+/k8s-homelab)\\.git\\s+(?:#.*\\n\\s+)*revision: (?<currentValue>v\\S+)"],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "Módulos do template referenciados por ?ref=vX.Y.Z",
-      "managerFilePatterns": ["/^terraform/.+\\.tf$/"],
-      "matchStrings": ["git::https://github\\.com/(?<depName>[^/]+/k8s-homelab)\\.git//\\S+\\?ref=(?<currentValue>v[^\"]+)"],
+      "customType": "jsonata",
+      "description": "Template version pinned in cluster-config.yaml (template.revision)",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["cluster-config.yaml"],
+      "matchStrings": ["template.{'depName': $substringBefore($substringAfter(repoURL, 'github.com/'), '.git'), 'currentValue': revision}"],
       "datasourceTemplate": "github-tags"
     }
   ],
   "packageRules": [
     {
-      "description": "Template: atualizar módulos TF e revision juntos",
-      "matchDepNames": ["/k8s-homelab$/"],
+      "description": "Template: bump the Terraform module refs and template.revision together",
+      "matchPackageNames": ["*/k8s-homelab", "github.com/*/k8s-homelab"],
       "groupName": "template k8s-homelab"
     }
   ]

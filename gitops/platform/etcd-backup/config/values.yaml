@@ -1,0 +1,11 @@
+# Pinned by tag and digest; Renovate updates both.
+images:
+  etcd:
+    # Same minor as the etcd that kubeadm runs.
+    repository: registry.k8s.io/etcd
+    tag: 3.6.8-0
+    digest: sha256:397189418d1a00e500c0605ad18d1baf3b541a1004d768448c367e48071622e5
+  awsCli:
+    repository: amazon/aws-cli
+    tag: 2.44.5
+    digest: sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835

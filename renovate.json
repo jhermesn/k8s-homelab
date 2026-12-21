@@ -1,71 +1,73 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
-  "timezone": "Etc/UTC",
   "schedule": ["before 9am on monday"],
   "labels": ["dependencies"],
   "helm-values": {
-    "managerFilePatterns": ["/^gitops/.+/values\\.ya?ml$/"]
+    "managerFilePatterns": ["gitops/*/*/values.yaml"]
   },
   "kubernetes": {
-    "managerFilePatterns": ["/^gitops/.+/manifests/.+\\.ya?ml$/", "/^site-example/apps/.+\\.ya?ml$/"]
+    "managerFilePatterns": ["gitops/*/*/manifests/*.yaml", "site-example/apps/**/*.yaml"]
   },
   "customManagers": [
     {
-      "customType": "regex",
-      "description": "Charts do app-of-apps: comentário '# renovate:' acima de 'version:' (gitops/root/values.yaml)",
-      "managerFilePatterns": ["/^gitops/root/values\\.yaml$/"],
-      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s+version: \"?(?<currentValue>[^\"\\s]+)\"?"]
+      "customType": "jsonata",
+      "description": "Upstream charts of the app-of-apps (components.*.chart in gitops/root/values.yaml)",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["gitops/root/values.yaml"],
+      "matchStrings": [
+        "components.*.chart.($contains(repo, '://') ? {'datasource': 'helm', 'depName': name, 'currentValue': version, 'registryUrl': repo} : {'datasource': 'docker', 'depName': repo & '/' & name, 'currentValue': version})"
+      ]
     },
     {
-      "customType": "regex",
-      "description": "Versões com comentário '# renovate:' (Ansible defaults)",
-      "managerFilePatterns": ["/^ansible/roles/.+/defaults/main\\.yml$/"],
-      "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+: \"?(?<currentValue>[^\"\\s]+)\"?"],
-      "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.+)${{/if}}"
-    },
-    {
-      "customType": "regex",
-      "description": "Imagens pinadas por digest nos templates Helm locais (config/) e labs",
-      "managerFilePatterns": ["/^gitops/.+/config/templates/.+\\.yaml$/"],
-      "matchStrings": ["image: (?<depName>[^\\s:@]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "customType": "jsonata",
+      "description": "Images pinned by digest in the local charts (images.* in config/values.yaml)",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["gitops/*/*/config/values.yaml"],
+      "matchStrings": ["images.*.{'depName': repository, 'currentValue': tag, 'currentDigest': digest}"],
       "datasourceTemplate": "docker"
     },
     {
-      "customType": "regex",
-      "description": "Manifests remotos em kustomizations (Gateway API CRDs, local-path-provisioner)",
-      "managerFilePatterns": ["/^gitops/.+/manifests/kustomization\\.yaml$/"],
-      "matchStrings": [
-        "https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/(?<currentValue>v[^/]+)/",
-        "https://raw\\.githubusercontent\\.com/(?<depName>[^/]+/[^/]+)/(?<currentValue>v[^/]+)/"
-      ],
+      "customType": "jsonata",
+      "description": "Binaries the Ansible roles download from GitHub releases",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["ansible/roles/helm/defaults/main.yml"],
+      "matchStrings": ["{'depName': 'helm/helm', 'currentValue': helm_version}"],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "jsonata",
+      "description": "Binaries the Ansible roles download from GitHub releases",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["ansible/roles/kubernetes/defaults/main.yml"],
+      "matchStrings": ["{'depName': 'etcd-io/etcd', 'currentValue': etcd_client_version}"],
       "datasourceTemplate": "github-releases"
     }
   ],
   "packageRules": [
     {
-      "description": "Binários do Ansible com sha256 ao lado: o PR precisa do checksum novo antes do merge",
+      "description": "Ansible downloads pin a SHA-256 next to the version: the PR needs the new checksum before merging",
       "matchDepNames": ["etcd-io/etcd", "helm/helm"],
-      "prBodyNotes": ["⚠️ Atualize o `*_SHA256`/`*_sha256` correspondente (arquivo de checksums do release) antes do merge."]
+      "prBodyNotes": ["⚠️ Update the matching `*_sha256` (from the release checksums file) before merging."]
     },
     {
-      "description": "Acompanham a minor do Kubernetes: sobem junto com o upgrade do cluster (docs/runbooks/upgrade.md)",
+      "description": "Track the Kubernetes minor: bump together with the cluster upgrade (docs/runbooks/upgrade.md)",
       "matchPackageNames": ["registry.k8s.io/autoscaling/cluster-autoscaler", "registry.k8s.io/etcd", "etcd-io/etcd"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
     },
     {
-      "description": "Gateway API: só a versão que o Cilium implementa (ver comentário na kustomization)",
-      "matchDepNames": ["kubernetes-sigs/gateway-api"],
+      "description": "Gateway API: only the version Cilium implements (see the kustomization comment)",
+      "matchPackageNames": ["kubernetes-sigs/gateway-api", "github.com/kubernetes-sigs/gateway-api"],
       "enabled": false
     },
     {
-      "description": "Istio: os 4 charts sobem juntos",
+      "description": "Istio: the four charts move together",
       "matchDepNames": ["base", "istiod", "cni", "ztunnel"],
       "groupName": "istio"
     },
     {
-      "description": "Argo: grupo único",
+      "description": "Argo: one group",
       "matchDepNames": ["argo-cd", "argo-rollouts"],
       "groupName": "argo"
     }

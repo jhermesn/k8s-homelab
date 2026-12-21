@@ -1,15 +1,17 @@
 ---
 # ansible-galaxy collection install -r requirements.yml -p .collections
+# amazon.aws and community.aws run on the controller (SSM lookups, OIDC upload); they need boto3.
+# kubernetes.core runs on the node with python3-kubernetes from apt.
 collections:
   - name: community.general
     version: 14.1.0
   - name: ansible.posix
     version: 2.2.2
-  - name: amazon.aws # lookup SSM + upload do discovery OIDC (roda no controller, requer boto3)
+  - name: amazon.aws
     version: 12.2.0
-  - name: community.aws # ssm_parameter (publica o hash da CA no controller)
+  - name: community.aws
     version: 12.1.0
-  - name: kubernetes.core # helm, k8s e k8s_taint no nó (python3-kubernetes do apt)
+  - name: kubernetes.core
     version: 7.0.0
-  - name: community.crypto # x509_certificate_info (hash da CA para o join)
+  - name: community.crypto
     version: 3.7.0
