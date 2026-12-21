@@ -72,11 +72,13 @@ spec:
               command: ["/bin/sh", "-ec"]
               args:
                 - |
-                  dst="s3://${BUCKET}/etcd/${NODE_NAME}/$(date -u +%Y%m%dT%H%M%SZ)"
-                  aws s3 cp --only-show-errors /backup/etcd.db "${dst}/etcd.db"
+                  prefix="etcd/${NODE_NAME}/$(date -u +%Y%m%dT%H%M%SZ)"
+                  # One request (up to 5 GB): the multipart upload that `s3 cp` uses above 8 MB
+                  # needs kms:Decrypt, which this write-only role must not have.
+                  aws s3api put-object --bucket "${BUCKET}" --key "${prefix}/etcd.db" --body /backup/etcd.db >/dev/null
                   # Include the CA and service account keys to make the snapshot restorable.
-                  aws s3 cp --only-show-errors --recursive /etc/kubernetes/pki "${dst}/pki/"
-                  echo "backup at ${dst}"
+                  aws s3 cp --only-show-errors --recursive /etc/kubernetes/pki "s3://${BUCKET}/${prefix}/pki/"
+                  echo "backup at s3://${BUCKET}/${prefix}"
               env:
                 - {name: BUCKET, value: {{ .Values.aws.etcdBackupBucket | quote }}}
                 - name: NODE_NAME
