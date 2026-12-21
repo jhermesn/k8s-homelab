@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#MISE description="Renderiza chart raiz, charts config/ e kustomizations e valida com kubeconform"
+# O render dos charts upstream com os nossos values fica com o Argo CD
+# (erro de values vira ComparisonError e nada é aplicado no cluster).
+set -euo pipefail
+
+kc() {
+  kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION" -ignore-missing-schemas \
+    -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$@"
+}
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+echo "# chart raiz: defaults e tudo ligado"
+helm template root gitops/root -f site-example/cluster-config.yaml | kc
+helm template root gitops/root -f site-example/cluster-config.yaml \
+  -f gitops/root/ci/everything-on-values.yaml | tee "$tmp/root.yaml" | kc
+
+echo "# charts locais (config/) com os values que o Argo CD passa"
+yq 'select(.kind == "Application" and .metadata.name == "gateway") | .spec.sources[] | select(.path == "*/config") | .helm.valuesObject' \
+  "$tmp/root.yaml" >"$tmp/site-values.yaml"
+for c in gitops/*/*/config; do
+  helm template "$(basename "$(dirname "$c")")" "$c" -f "$tmp/site-values.yaml"
+done | kc
+
+echo "# kustomizations (manifests/) e apps do site de exemplo"
+for k in gitops/*/*/manifests; do kustomize build "$k"; echo ---; done | kc
+kc site-example/apps

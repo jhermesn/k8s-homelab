@@ -19,8 +19,8 @@
     },
     {
       "customType": "regex",
-      "description": "Versões com comentário '# renovate:' (Ansible defaults, env de workflows)",
-      "managerFilePatterns": ["/^ansible/roles/.+/defaults/main\\.yml$/", "/^\\.github/workflows/.+\\.ya?ml$/"],
+      "description": "Versões com comentário '# renovate:' (Ansible defaults)",
+      "managerFilePatterns": ["/^ansible/roles/.+/defaults/main\\.yml$/"],
       "matchStrings": ["# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+: \"?(?<currentValue>[^\"\\s]+)\"?"],
       "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.+)${{/if}}"
     },
@@ -44,8 +44,8 @@
   ],
   "packageRules": [
     {
-      "description": "Binários com sha256 ao lado: o PR precisa do checksum novo antes do merge",
-      "matchDepNames": ["etcd-io/etcd", "helm/helm", "yannh/kubeconform", "kubernetes-sigs/kustomize"],
+      "description": "Binários do Ansible com sha256 ao lado: o PR precisa do checksum novo antes do merge",
+      "matchDepNames": ["etcd-io/etcd", "helm/helm"],
       "prBodyNotes": ["⚠️ Atualize o `*_SHA256`/`*_sha256` correspondente (arquivo de checksums do release) antes do merge."]
     },
     {
