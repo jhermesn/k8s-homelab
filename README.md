@@ -138,7 +138,7 @@ Wave is the Argo CD sync order. Add-ons are off by default.
    cd homelab-site && git init -b main && git add . && git commit -m "feat: create the site"
    gh repo create <owner>/homelab-site --private --source . --push
    ```
-2. **State and GitHub OIDC**, once, with admin credentials:
+2. **State and GitHub OIDC**, once, with AWS admin credentials and the GitHub CLI logged in (`gh auth login`; the stack reads the repository's OIDC subject format from the GitHub API):
    ```sh
    cd terraform/bootstrap && terraform init && terraform apply
    ```
