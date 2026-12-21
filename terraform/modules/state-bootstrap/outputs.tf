@@ -1,6 +1,6 @@
 output "state_bucket_name" {
   description = "State bucket (backend.hcl for the aws/ and cloudflare/ stacks)"
-  value       = aws_s3_bucket.state.bucket
+  value       = module.state.s3_bucket_id
 }
 
 output "kms_key_arn" {

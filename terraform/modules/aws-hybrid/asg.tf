@@ -66,7 +66,7 @@ resource "aws_autoscaling_group" "spot_worker" {
   min_size            = 0
   max_size            = var.spot_workers.max_size
   desired_capacity    = 0
-  vpc_zone_identifier = aws_subnet.public[*].id
+  vpc_zone_identifier = module.vpc.public_subnets
   # Replace the instance when a rebalance recommendation arrives, before the 2-minute notice.
   capacity_rebalance = true
 
