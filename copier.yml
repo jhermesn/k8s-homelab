@@ -79,6 +79,16 @@ node_user:
   help: SSH user on the node
   default: ubuntu
 
+addons:
+  type: str
+  help: Optional add-ons to turn on (each can be toggled later in cluster-config.yaml)
+  multiselect: true
+  choices:
+    Istio Ambient (service mesh without sidecars): istio
+    Falco (runtime threat detection): falco
+    Backstage (developer portal): backstage
+  default: []
+
 laptop_node:
   type: bool
   help: Is the node a laptop that stays on with the lid closed?

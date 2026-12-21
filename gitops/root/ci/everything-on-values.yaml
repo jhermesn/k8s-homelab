@@ -5,10 +5,8 @@ aws:
     enabled: true
 grafanaCloud:
   enabled: true
+istio:
+  enabled: true
 components:
   falco: {enabled: true}
-  istioBase: {enabled: true}
-  istiod: {enabled: true}
-  istioCni: {enabled: true}
-  ztunnel: {enabled: true}
   backstage: {enabled: true}

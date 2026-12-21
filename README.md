@@ -118,7 +118,7 @@ Wave is the Argo CD sync order. Add-ons are off by default.
 | OpenTelemetry Collector | Receives OTLP from apps, forwards to Prometheus or Grafana Cloud | on | 1 |
 | Argo Rollouts | Canary and blue-green releases, with its dashboard behind Access (`apps/hello` uses it) | on | 0 |
 | Falco | Detects suspicious syscalls at runtime with eBPF | add-on | 0 |
-| Istio Ambient (base, istiod, CNI, ztunnel) | Service mesh without sidecars: ztunnel, one proxy per node, gives mTLS at L4; waypoints add L7 only where needed | add-on | -1/0/1 |
+| Istio Ambient (base, istiod, CNI, ztunnel) | Service mesh without sidecars: ztunnel, one proxy per node, gives mTLS at L4; waypoints add L7 only where needed | add-on (`istio.enabled`) | -1/0/1 |
 | Backstage | Developer portal with a service catalog and templates | add-on | 1 |
 
 ## Requirements
@@ -168,7 +168,7 @@ Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<na
 
 ### Turning components on or off
 
-Set `components.<name>.enabled` in `cluster-config.yaml`. Turning one off removes its Application and resources. Names and defaults are in [gitops/root/values.yaml](gitops/root/values.yaml).
+Set `components.<name>.enabled` in `cluster-config.yaml` (`istio.enabled` for the four Istio charts). Turning one off removes its Application and resources. Names and defaults are in [gitops/root/values.yaml](gitops/root/values.yaml).
 
 ### Taking a new template release
 
