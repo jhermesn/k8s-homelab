@@ -6,21 +6,21 @@
 # Keep the site repository private because it contains the domain, AWS account, and Access emails.
 
 template:
-  repoURL: https://github.com/<OWNER>/k8s-homelab.git
-  # Pin a template tag; the site Renovate configuration opens a pull request for new releases.
-  revision: main
+  repoURL: {{ template_repo }}
+  # Template tag the site was generated from; `copier update` (or its Renovate pull request) moves it.
+  revision: {{ _commit }}
 
 site:
   # SSH read-only deploy key (private key in SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
-  repoURL: git@github.com:<OWNER>/homelab-site.git
+  repoURL: git@github.com:{{ github_owner }}/{{ site_repo_name }}.git
   revision: main
 
 cluster:
-  name: k8s-homelab
-  domain: example.com
+  name: {{ cluster_name }}
+  domain: {{ domain }}
   # Tailscale MagicDNS name (or 100.x IP) for the control plane, reachable
   # from the node and AWS Spot workers.
-  apiEndpoint: homelab.<TAILNET>.ts.net
+  apiEndpoint: {{ api_endpoint }}
   # For minor upgrades, see docs/runbooks/upgrade.md. Cilium must support the target minor.
   kubernetesVersion: "1.36.8"
   dualStack: true
@@ -31,12 +31,12 @@ cluster:
     serviceCIDRv6: fd00:10:96::/112
 
 aws:
-  accountId: "<ACCOUNT_ID>"
-  region: <REGION>
-  ssmPrefix: /k8s-homelab
+  accountId: "{{ aws_account_id }}"
+  region: {{ aws_region }}
+  ssmPrefix: /{{ cluster_name }}
   # Bucket names must be globally unique.
-  oidcBucket: <UNIQUE_PREFIX>-k8s-oidc
-  etcdBackupBucket: <UNIQUE_PREFIX>-k8s-etcd-backup
+  oidcBucket: {{ bucket_prefix }}-k8s-oidc
+  etcdBackupBucket: {{ bucket_prefix }}-k8s-etcd-backup
   etcdBackupRetentionDays: 14
   spotWorkers:
     enabled: true
@@ -47,12 +47,12 @@ aws:
     rootVolumeGiB: 20
 
 cloudflare:
-  accountId: "<CLOUDFLARE_ACCOUNT_ID>"
-  zoneId: "<CLOUDFLARE_ZONE_ID>"
-  tunnelName: k8s-homelab
+  accountId: "{{ cloudflare_account_id }}"
+  zoneId: "{{ cloudflare_zone_id }}"
+  tunnelName: {{ cluster_name }}
   # Email addresses allowed through Zero Trust Access for UIs (Argo CD, Hubble, Prometheus, etc.).
   accessEmails:
-    - you@example.com
+    - {{ access_email }}
   # Subdomains published through the tunnel (the Gateway routes them by HTTPRoute).
   # access: true requires Zero Trust Access login. Add application hostnames here.
   hostnames:

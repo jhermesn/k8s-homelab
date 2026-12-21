@@ -48,7 +48,7 @@ data "aws_kms_alias" "cluster" {
 }
 
 module "cloudflare" {
-  source = "git::https://github.com/<OWNER>/k8s-homelab.git//terraform/modules/cloudflare-tunnel?ref=main"
+  source = "git::{{ template_repo }}//terraform/modules/cloudflare-tunnel?ref={{ _commit }}"
 
   account_id                 = local.cfg.cloudflare.accountId
   zone_id                    = local.cfg.cloudflare.zoneId

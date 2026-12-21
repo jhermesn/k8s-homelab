@@ -7,7 +7,7 @@
     "managerFilePatterns": ["gitops/*/*/values.yaml"]
   },
   "kubernetes": {
-    "managerFilePatterns": ["gitops/*/*/manifests/*.yaml", "site-example/apps/**/*.yaml"]
+    "managerFilePatterns": ["gitops/*/*/manifests/*.yaml", "site-template/apps/**/*.yaml.jinja"]
   },
   "customManagers": [
     {

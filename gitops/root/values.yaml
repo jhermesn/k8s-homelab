@@ -1,5 +1,5 @@
 # Template defaults. The site overrides these with cluster-config.yaml
-# (the root Application value file). Keys match site-example/cluster-config.yaml.
+# (the root Application value file). Keys match site-template/cluster-config.yaml.jinja.
 template:
   repoURL: ""
   revision: main

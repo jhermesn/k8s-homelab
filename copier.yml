@@ -1,0 +1,89 @@
+# Generates a site repository from site-template/. Create one with
+#   uvx copier copy --vcs-ref <tag> gh:jhermesn/k8s-homelab <dir>
+# and pull later template releases with `uvx copier update` (or the site's Renovate pull request).
+_min_copier_version: "9.19"
+_subdirectory: site-template
+_answers_file: .copier-answers.yml
+_templates_suffix: .jinja
+
+template_repo:
+  type: str
+  help: HTTPS Git URL of the template the site follows (your fork, if you have one)
+  default: https://github.com/jhermesn/k8s-homelab.git
+  validator: "{% if not (template_repo.startswith('https://') and template_repo.endswith('.git')) %}Use an https URL ending in .git{% endif %}"
+
+github_owner:
+  type: str
+  help: GitHub user or organization that owns the site repository
+  default: example-org
+
+site_repo_name:
+  type: str
+  help: Name of the private site repository
+  default: homelab-site
+
+cluster_name:
+  type: str
+  help: Cluster name; also the SSM prefix and the Cloudflare tunnel name
+  default: k8s-homelab
+
+domain:
+  type: str
+  help: DNS zone on Cloudflare that publishes the apps and admin UIs
+  default: example.com
+
+api_endpoint:
+  type: str
+  help: Tailscale MagicDNS name (or 100.x address) of the control plane
+  default: homelab.example.ts.net
+
+aws_account_id:
+  type: str
+  help: AWS account ID
+  default: "123456789012"
+  validator: "{% if not (aws_account_id | length == 12 and aws_account_id.isdigit()) %}An AWS account ID has 12 digits{% endif %}"
+
+aws_region:
+  type: str
+  help: AWS region for state, secrets, backups and Spot workers
+  default: us-east-1
+
+bucket_prefix:
+  type: str
+  help: Globally unique prefix for the S3 bucket names (lowercase letters, digits, hyphens)
+  default: example
+  validator: "{% if not bucket_prefix.replace('-', '').isalnum() or bucket_prefix != bucket_prefix.lower() %}Use lowercase letters, digits and hyphens{% endif %}"
+
+cloudflare_account_id:
+  type: str
+  help: Cloudflare account ID
+  default: "00000000000000000000000000000000"
+
+cloudflare_zone_id:
+  type: str
+  help: Cloudflare zone ID of the domain
+  default: "00000000000000000000000000000000"
+
+access_email:
+  type: str
+  help: Email allowed through Cloudflare Access to the admin UIs
+  default: you@example.com
+
+node_address:
+  type: str
+  help: Address Ansible uses to reach the node on the first run (LAN IP or hostname)
+  default: 192.0.2.10
+
+node_user:
+  type: str
+  help: SSH user on the node
+  default: ubuntu
+
+laptop_node:
+  type: bool
+  help: Is the node a laptop that stays on with the lid closed?
+  default: false
+
+_message_after_copy: |
+  Site generated in {{ _copier_conf.dst_path }}. Next: push it to a private repository,
+  then follow the Bootstrap section of the template README.

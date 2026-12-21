@@ -1,3 +1,0 @@
----
-host_profile_laptop: false
-ssh_only_via_tailscale: false

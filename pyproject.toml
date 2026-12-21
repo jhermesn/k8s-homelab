@@ -1,4 +1,4 @@
-# Python tooling: Ansible controller and linters. `mise install` runs `uv sync`.
+# Python tooling: Ansible controller, Copier and linters. `mise install` runs `uv sync`.
 [project]
 name = "k8s-homelab-tools"
 version = "0"
@@ -7,6 +7,7 @@ dependencies = [
   "ansible-core==2.22.1",
   "ansible-lint==26.11.1",
   "boto3==1.45.5", # amazon.aws lookups (SSM, S3) run on the controller
+  "copier==9.19.1", # generates site repositories from site-template/
   "yamllint==1.38.0",
 ]
 
