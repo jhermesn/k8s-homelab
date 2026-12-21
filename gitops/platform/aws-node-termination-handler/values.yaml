@@ -1,0 +1,11 @@
+# Modo IMDS (DaemonSet nos nós Spot): drena o nó no aviso de interrupção
+# (2 min) e na recomendação de rebalanceamento. Sem SQS/EventBridge: custo zero.
+enableSpotInterruptionDraining: true
+enableRebalanceMonitoring: true
+enableRebalanceDraining: true
+enableScheduledEventDraining: true
+daemonsetNodeSelector:
+  node.kubernetes.io/lifecycle: spot
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 64Mi}

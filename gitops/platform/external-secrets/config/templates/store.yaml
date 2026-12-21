@@ -1,0 +1,29 @@
+# Mesmo padrão do EKS: SA anotada com a role IRSA. O ESO pede um token
+# (TokenRequest, audience sts.amazonaws.com) para esta SA e faz
+# AssumeRoleWithWebIdentity. Nenhuma credencial AWS no cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ssm-reader
+  namespace: external-secrets
+  annotations:
+    eks.amazonaws.com/role-arn: {{ .Values.roles.externalSecrets }}
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: aws-ssm
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  provider:
+    aws:
+      service: ParameterStore
+      region: {{ .Values.aws.region }}
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: ssm-reader
+            namespace: external-secrets

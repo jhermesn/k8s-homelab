@@ -1,0 +1,48 @@
+# Site injeta: awsRegion, autoDiscovery.clusterName, role IRSA (env + anotação).
+cloudProvider: aws
+# A minor do CA acompanha a do Kubernetes; o chart 9.61 traz 1.37 por padrão.
+image:
+  tag: v1.36.0
+
+rbac:
+  serviceAccount:
+    name: cluster-autoscaler
+
+# IRSA sem webhook de pod identity: a mesma injeção que o EKS faz, explícita.
+extraEnv:
+  AWS_WEB_IDENTITY_TOKEN_FILE: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+  AWS_STS_REGIONAL_ENDPOINTS: regional
+extraVolumes:
+  - name: aws-iam-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: sts.amazonaws.com
+            expirationSeconds: 86400
+            path: token
+extraVolumeMounts:
+  - name: aws-iam-token
+    mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+    readOnly: true
+
+extraArgs:
+  expander: least-waste
+  balance-similar-node-groups: true
+  skip-nodes-with-local-storage: false
+  # Spot é pago por segundo: devolve rápido quando ocioso.
+  scale-down-unneeded-time: 5m
+  scale-down-delay-after-add: 5m
+  max-node-provision-time: 10m
+
+# Nunca no worker Spot (o CA poderia remover o próprio nó).
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+resources:
+  requests: {cpu: 20m, memory: 128Mi}
+  limits: {memory: 384Mi}

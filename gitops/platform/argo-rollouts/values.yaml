@@ -1,0 +1,9 @@
+# Progressive delivery (CAPA): canary/blue-green. Dashboard desligado (use
+# `kubectl argo rollouts dashboard` local sob demanda).
+controller:
+  replicas: 1
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+dashboard:
+  enabled: false

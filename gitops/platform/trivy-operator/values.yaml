@@ -1,0 +1,14 @@
+operator:
+  replicas: 1
+  # Um scan por vez: cada job do trivy usa até 1 GiB.
+  scanJobsConcurrentLimit: 1
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+# Com o default (limit 500M) o trivy era morto por OOM e o job reiniciava em loop.
+trivy:
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}

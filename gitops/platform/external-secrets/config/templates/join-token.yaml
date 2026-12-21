@@ -1,0 +1,114 @@
+{{- if .Values.aws.spotWorkers.enabled }}
+{{- $tokenId := "spotwk" }}{{/* [a-z0-9]{6}, público como um username */}}
+# Join dos workers Spot sem script no host:
+#   Password generator -> Secret bootstrap-token-<id> (rotaciona a cada 12h,
+#   expira em 25h se o ESO parar) -> PushSecret -> SSM SecureString.
+# O worker lê o token + o hash da CA (publicado pelo Ansible) e faz kubeadm join.
+# O kubelet só usa o token no TLS bootstrap; depois vive do próprio certificado.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: join-token-publisher
+  namespace: kube-system
+  annotations:
+    eks.amazonaws.com/role-arn: {{ .Values.roles.joinTokenPublisher }}
+automountServiceAccountToken: false
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kubeadm-token-secret
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  # Formato exigido: [a-z0-9]{16}
+  length: 16
+  digits: 6
+  symbols: 0
+  noUpper: true
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: spot-worker-bootstrap-token
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  refreshInterval: 12h
+  target:
+    # Nome fixo = token-id fixo; só o token-secret rotaciona.
+    name: bootstrap-token-{{ $tokenId }}
+    template:
+      engineVersion: v2
+      type: bootstrap.kubernetes.io/token
+      data:
+        token-id: {{ $tokenId | quote }}
+        token-secret: "{{ "{{" }} .password {{ "}}" }}"
+        expiration: "{{ "{{" }} dateInZone \"2006-01-02T15:04:05Z\" (now | dateModify \"25h\") \"UTC\" {{ "}}" }}"
+        usage-bootstrap-authentication: "true"
+        usage-bootstrap-signing: "true"
+        auth-extra-groups: system:bootstrappers:kubeadm:default-node-token
+        description: Join dos workers Spot (gerado pelo ESO)
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: kubeadm-token-secret
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: aws-ssm-push
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  provider:
+    aws:
+      service: ParameterStore
+      region: {{ .Values.aws.region }}
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: join-token-publisher
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: spot-worker-join-token
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  refreshInterval: 10m
+  # O parâmetro não pode existir antes (o ESO só sobrescreve o que ele criou,
+  # tag managed-by=external-secrets); por isso não há placeholder no Terraform.
+  deletionPolicy: None
+  updatePolicy: Replace
+  secretStoreRefs:
+    - name: aws-ssm-push
+      kind: SecretStore
+  selector:
+    secret:
+      name: bootstrap-token-{{ $tokenId }}
+  template:
+    engineVersion: v2
+    data:
+      token: "{{ "{{" }} index . \"token-id\" {{ "}}" }}.{{ "{{" }} index . \"token-secret\" {{ "}}" }}"
+  data:
+    - match:
+        secretKey: token
+        remoteRef:
+          remoteKey: {{ .Values.aws.ssmPrefix }}/spot-worker/kubeadm-token
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          secretType: SecureString
+          kmsKeyID: alias/{{ .Values.cluster.name }}
+          description: Bootstrap token dos workers Spot (rotacionado pelo ESO)
+{{- end }}

@@ -1,0 +1,109 @@
+# Backup declarativo do etcd (substitui script + timer systemd no host).
+# - snapshot: etcdctl da própria imagem oficial do etcd (distroless, sem shell)
+# - upload: aws-cli com IRSA nativo (token projetado, audience sts.amazonaws.com)
+# A role só tem s3:PutObject em etcd/*: um nó comprometido não lê nem apaga
+# backups (bucket versionado, SSE-KMS com a CMK). Restore: docs/runbooks/etcd-restore.md
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: etcd-backup
+  namespace: kube-system
+  annotations:
+    eks.amazonaws.com/role-arn: {{ .Values.roles.etcdBackup }}
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-backup
+  namespace: kube-system
+spec:
+  schedule: "15 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: etcd-backup
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          # etcd escuta em 127.0.0.1:2379 no control plane.
+          hostNetwork: true
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          securityContext:
+            # Chaves da PKI são root:root 0600 no host.
+            runAsUser: 0
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+            - name: snapshot
+              # Mesma minor do etcd que o kubeadm sobe (Renovate atualiza tag+digest).
+              image: registry.k8s.io/etcd:3.6.8-0@sha256:397189418d1a00e500c0605ad18d1baf3b541a1004d768448c367e48071622e5
+              command:
+                - etcdctl
+                - --endpoints=https://127.0.0.1:2379
+                - --cacert=/etc/kubernetes/pki/etcd/ca.crt
+                - --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt
+                - --key=/etc/kubernetes/pki/etcd/healthcheck-client.key
+                - snapshot
+                - save
+                - /backup/etcd.db
+              securityContext: &hardened
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              resources: &res
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 256Mi}
+              volumeMounts:
+                - {name: pki, mountPath: /etc/kubernetes/pki, readOnly: true}
+                - {name: backup, mountPath: /backup}
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.44.5@sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  dst="s3://${BUCKET}/etcd/${NODE_NAME}/$(date -u +%Y%m%dT%H%M%SZ)"
+                  aws s3 cp --only-show-errors /backup/etcd.db "${dst}/etcd.db"
+                  # CA + chaves de SA: sem elas o snapshot não reconstrói o cluster.
+                  aws s3 cp --only-show-errors --recursive /etc/kubernetes/pki "${dst}/pki/"
+                  echo "backup em ${dst}"
+              env:
+                - {name: BUCKET, value: {{ .Values.aws.etcdBackupBucket | quote }}}
+                - name: NODE_NAME
+                  valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+                - {name: AWS_REGION, value: {{ .Values.aws.region | quote }}}
+                - {name: AWS_ROLE_ARN, value: {{ .Values.roles.etcdBackup | quote }}}
+                - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/secrets/sts/token}
+                - {name: HOME, value: /tmp}
+              securityContext: *hardened
+              resources: *res
+              volumeMounts:
+                - {name: pki, mountPath: /etc/kubernetes/pki, readOnly: true}
+                - {name: backup, mountPath: /backup, readOnly: true}
+                - {name: sts-token, mountPath: /var/run/secrets/sts, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: pki
+              hostPath: {path: /etc/kubernetes/pki, type: Directory}
+            - name: backup
+              emptyDir: {sizeLimit: 2Gi}
+            - name: tmp
+              emptyDir: {}
+            - name: sts-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: sts.amazonaws.com
+                      expirationSeconds: 3600
+                      path: token

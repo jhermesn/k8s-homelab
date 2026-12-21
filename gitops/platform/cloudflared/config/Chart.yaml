@@ -1,0 +1,4 @@
+apiVersion: v2
+name: cloudflared-config
+description: cloudflared (tunnel remotely-managed, token via External Secrets)
+version: 0.1.0

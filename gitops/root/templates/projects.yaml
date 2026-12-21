@@ -1,0 +1,65 @@
+# AppProjects: isolamento de quem pode criar o quê (CAPA/CGOA).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Componentes de plataforma (cluster-admin, gerenciados pelo template)
+  sourceRepos: ["*"]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: labs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Labs de certificação opcionais (desligados por padrão)
+  sourceRepos: ["*"]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Apps do site. Só namespaced, nunca em namespaces de sistema/plataforma.
+  sourceRepos:
+    - {{ .Values.site.repoURL }}
+  destinations:
+    {{- range list "kube-system" "kube-public" "kube-node-lease" "argocd" "default" }}
+    - server: https://kubernetes.default.svc
+      namespace: "!{{ . }}"
+    {{- end }}
+    {{- range $name, $c := .Values.components }}
+    - server: https://kubernetes.default.svc
+      namespace: "!{{ $c.namespace }}"
+    {{- end }}
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

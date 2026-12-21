@@ -1,0 +1,18 @@
+# CKS/KCSA: runtime security. Driver modern_ebpf (CO-RE, sem módulo de kernel).
+# Atenção: o nó roda com panic_on_oops=1; o Beyla (uprobes) já derrubou este
+# kernel. O Falco usa tracepoints, mas ligue e observe antes de deixar fixo.
+driver:
+  kind: modern_ebpf
+collectors:
+  containerd:
+    enabled: true
+  docker:
+    enabled: false
+  crio:
+    enabled: false
+falcosidekick:
+  enabled: false
+tty: true
+resources:
+  requests: {cpu: 50m, memory: 256Mi}
+  limits: {memory: 512Mi}

@@ -63,9 +63,9 @@ cloudflare:
 
 grafanaCloud:
   enabled: false
-  metrics: {url: "https://prometheus-<REGION>.grafana.net./api/prom/push", username: "<ID>"}
-  logs: {url: "https://logs-<REGION>.grafana.net./loki/api/v1/push", username: "<ID>"}
-  otlp: {url: "https://otlp-gateway-<REGION>.grafana.net./otlp", username: "<ID>"}
+  metrics: {url: "https://prometheus-<REGION>.grafana.net/api/prom/push", username: "<ID>"}
+  logs: {url: "https://logs-<REGION>.grafana.net/loki/api/v1/push", username: "<ID>"}
+  otlp: {url: "https://otlp-gateway-<REGION>.grafana.net/otlp", username: "<ID>"}
   fleetManagement: {url: "https://fleet-management-<REGION>.grafana.net", username: "<ID>"}
 
 # Liga/desliga componentes (defaults em gitops/root/values.yaml do template).

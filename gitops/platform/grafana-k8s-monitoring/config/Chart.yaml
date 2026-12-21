@@ -1,0 +1,4 @@
+apiVersion: v2
+name: grafana-k8s-monitoring-config
+description: Token do Grafana Cloud via External Secrets
+version: 0.1.0

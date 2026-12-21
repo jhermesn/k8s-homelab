@@ -1,0 +1,5 @@
+apiVersion: v2
+name: root
+description: App of Apps da plataforma do homelab (renderiza Applications do Argo CD a partir do cluster-config.yaml do site)
+type: application
+version: 0.1.0

@@ -1,0 +1,54 @@
+# Gateway OTLP único do cluster (OTCA): apps enviam para
+#   opentelemetry-collector.monitoring:4317 (gRPC) / :4318 (HTTP)
+# Métricas -> Prometheus local (OTLP receiver). Com Grafana Cloud ligado o site
+# injeta o exporter otlphttp/grafana (traces, métricas e logs).
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+presets:
+  kubernetesAttributes:
+    enabled: true
+
+resources:
+  requests: {cpu: 25m, memory: 96Mi}
+  limits: {memory: 384Mi}
+
+ports:
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    prometheus: null
+  processors:
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    batch: {}
+  exporters:
+    debug:
+      verbosity: basic
+    otlphttp/prometheus:
+      endpoint: http://kube-prometheus-stack-prometheus.monitoring:9090/api/v1/otlp
+      tls:
+        insecure: true
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, batch]
+        exporters: [debug]
+      metrics:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, batch]
+        exporters: [otlphttp/prometheus]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, batch]
+        exporters: [debug]

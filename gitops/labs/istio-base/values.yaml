@@ -1,0 +1,4 @@
+# ICA: Istio Ambient (ztunnel L4 + waypoint L7), sem sidecars.
+# Ordem: base (CRDs) -> istiod + cni -> ztunnel (sync waves no gitops/root).
+# Cilium já está com cni.exclusive=false e socketLB.hostNamespaceOnly=true.
+defaultRevision: default

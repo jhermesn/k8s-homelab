@@ -1,0 +1,15 @@
+# Usado só no CI (validate.yml): liga todo componente opcional para que o
+# render cubra os caminhos condicionais (Grafana Cloud, Spot, labs).
+aws:
+  spotWorkers:
+    enabled: true
+grafanaCloud:
+  enabled: true
+components:
+  falco: {enabled: true}
+  istioBase: {enabled: true}
+  istiod: {enabled: true}
+  istioCni: {enabled: true}
+  ztunnel: {enabled: true}
+  backstage: {enabled: true}
+  netpolDemo: {enabled: true}
