@@ -43,6 +43,11 @@ aws_account_id:
   default: "123456789012"
   validator: "{% if not (aws_account_id | length == 12 and aws_account_id.isdigit()) %}An AWS account ID has 12 digits{% endif %}"
 
+aws_github_oidc_exists:
+  type: bool
+  help: Does the AWS account already have the GitHub Actions OIDC provider (token.actions.githubusercontent.com)? An account holds only one.
+  default: false
+
 aws_region:
   type: str
   help: AWS region for state, secrets, backups and Spot workers
