@@ -247,6 +247,11 @@ components:
     dir: istio-base
     namespace: istio-system
     psa: privileged
+    # istiod switches its validating webhooks to failurePolicy Fail once it serves them.
+    ignoreDifferences:
+      - group: admissionregistration.k8s.io
+        kind: ValidatingWebhookConfiguration
+        jqPathExpressions: [".webhooks[]?.failurePolicy"]
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: base
@@ -260,6 +265,11 @@ components:
     dir: istiod
     namespace: istio-system
     psa: privileged
+    # istiod switches its validating webhooks to failurePolicy Fail once it serves them.
+    ignoreDifferences:
+      - group: admissionregistration.k8s.io
+        kind: ValidatingWebhookConfiguration
+        jqPathExpressions: [".webhooks[]?.failurePolicy"]
     chart:
       repo: https://blob.istio.io/istio-release/charts
       name: istiod

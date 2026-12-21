@@ -1,5 +1,7 @@
 profile: ambient
 pilot:
+  # One replica: the HPA would need metrics-server, which the template does not install.
+  autoscaleEnabled: false
   resources:
     requests: {cpu: 50m, memory: 256Mi}
     limits: {memory: 512Mi}
