@@ -16,7 +16,7 @@ Upgrade rules:
 |---|---|
 | Cilium supports the new minor version | Cilium compatibility matrix (docs → *Kubernetes Compatibility*); if not, upgrade the chart first |
 | cluster-autoscaler matches the minor version | `gitops/platform/cluster-autoscaler/values.yaml` (`image.tag`) |
-| etcd image in the backup CronJob | `gitops/platform/etcd-backup/config/templates/cronjob.yaml` = version shown by `kubeadm upgrade plan` |
+| etcd image in the backup CronJob | `images.etcd` in `gitops/platform/etcd-backup/config/values.yaml` = version shown by `kubeadm upgrade plan` |
 | Charts with a restricted `kubeVersion` | `helm show chart <repo>/<chart> --version <v> \| yq .kubeVersion` |
 | Recent backup | `kubectl -n kube-system create job --from=cronjob/etcd-backup pre-upgrade` |
 
