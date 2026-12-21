@@ -39,10 +39,12 @@ dex:
 notifications:
   enabled: false
 
+# The controller caches every resource type in the cluster; with all add-ons on
+# (Istio, Kyverno, Falco, Prometheus, Trivy CRDs) 768Mi was OOMKilled.
 controller:
   resources:
-    requests: {cpu: 100m, memory: 256Mi}
-    limits: {memory: 768Mi}
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1536Mi}
 repoServer:
   resources:
     requests: {cpu: 50m, memory: 128Mi}
