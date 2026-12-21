@@ -9,7 +9,13 @@ configs:
     timeout.reconciliation: 180s
     # App of Apps sync waves wait for each child to become Healthy using this
     # health check (removed from Argo CD core in 1.8).
+    # An Application annotated ignore-healthcheck (the self-managed root) is Healthy
+    # for its parent's sync waves.
     resource.customizations.health.argoproj.io_Application: |
+      local a = obj.metadata.annotations
+      if a ~= nil and a["argocd.argoproj.io/ignore-healthcheck"] == "true" then
+        return {status = "Healthy", message = "health not assessed"}
+      end
       hs = {status = "Progressing", message = ""}
       if obj.status ~= nil and obj.status.health ~= nil then
         hs.status = obj.status.health.status
