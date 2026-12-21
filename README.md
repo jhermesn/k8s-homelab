@@ -137,7 +137,7 @@ Wave is the Argo CD sync order. Add-ons are off by default.
 
 **Your machine**
 
-- [uv](https://docs.astral.sh/uv/) (runs Copier), [mise](https://mise.jdx.dev), [Terraform](https://developer.hashicorp.com/terraform/install) 1.10 or newer, the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) and the AWS CLI with administrator credentials (`aws login` or SSO).
+- [uv](https://docs.astral.sh/uv/) (runs Copier), [mise](https://mise.jdx.dev), [Terraform](https://developer.hashicorp.com/terraform/install) 1.11 or newer, the [GitHub CLI](https://cli.github.com) logged in (`gh auth login`) and the AWS CLI with administrator credentials (`aws login` or SSO).
 
 ## Bootstrap
 

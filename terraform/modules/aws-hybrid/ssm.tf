@@ -1,5 +1,6 @@
 # External tokens: Terraform creates only the parameter. Set the real value with
-# the CLI so it never passes through tfvars or state:
+# the CLI. value_wo is write-only: with `value`, every refresh would copy the real
+# secret into the state.
 #   aws ssm put-parameter --overwrite --type SecureString --name <name> --value '<value>'
 # External Secrets Operator syncs the values to cluster Secrets.
 locals {
@@ -18,16 +19,18 @@ locals {
 }
 
 resource "aws_ssm_parameter" "manual" {
-  for_each    = local.manual_secrets
-  name        = "${var.ssm_prefix}/${each.key}"
-  description = each.value
-  type        = "SecureString"
-  value       = "CHANGE_ME"
-  key_id      = var.kms_key_arn
-  tags        = local.tags
+  for_each         = local.manual_secrets
+  name             = "${var.ssm_prefix}/${each.key}"
+  description      = each.value
+  type             = "SecureString"
+  value_wo         = "CHANGE_ME"
+  value_wo_version = 1
+  key_id           = var.kms_key_arn
+  tags             = local.tags
 
   lifecycle {
-    ignore_changes = [value]
+    # Never write the placeholder over a real value.
+    ignore_changes = [value_wo_version]
   }
 }
 
