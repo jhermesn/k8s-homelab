@@ -29,3 +29,9 @@ depends = ["validate:*"]
 [tasks."validate:yaml"]
 description = "Strict yamllint across the repository"
 run = "yamllint --strict ."
+
+# ansible-lint installs requirements.yml and runs the playbook syntax check itself.
+[tasks."validate:ansible"]
+description = "ansible-lint, production profile"
+dir = "ansible"
+run = "ansible-lint"

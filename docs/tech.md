@@ -23,6 +23,6 @@
 | `validate:gitops` | Renders a site with Copier's default answers, then the root chart, the local charts and the kustomizations, and runs kubeconform |
 | `validate:pins` | Every upstream chart version and image digest still resolves |
 | `validate:terraform` | fmt, validate and tflint for each module |
-| `validate:ansible` | Playbook syntax check and ansible-lint (production profile) |
+| `validate:ansible` | ansible-lint (production profile), which also installs the collections and runs the playbook syntax check |
 
 Changes that only a real cluster can prove (bootstrap, IRSA, Spot workers joining) need a manual run on a test node; say so in the pull request.

@@ -3,10 +3,10 @@
 set -euo pipefail
 
 terraform fmt -check -recursive
-tflint --init --config "$PWD/.tflint.hcl"
 for m in terraform/modules/*/; do
   echo "# $m"
   terraform -chdir="$m" init -backend=false -input=false >/dev/null
   terraform -chdir="$m" validate
-  tflint --chdir="$m" --config "$PWD/.tflint.hcl"
 done
+tflint --init --config "$PWD/.tflint.hcl"
+tflint --recursive --chdir terraform/modules --config "$PWD/.tflint.hcl"
