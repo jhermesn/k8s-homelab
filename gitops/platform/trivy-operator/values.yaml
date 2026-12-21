@@ -3,9 +3,10 @@ operator:
   # Run one scan at a time; each Trivy job can use up to 1 GiB.
   scanJobsConcurrentLimit: 1
 
+# The operator caches every watched resource; 256Mi was OOMKilled with the add-ons on.
 resources:
-  requests: {cpu: 50m, memory: 128Mi}
-  limits: {memory: 256Mi}
+  requests: {cpu: 50m, memory: 256Mi}
+  limits: {memory: 512Mi}
 
 # The default 500M limit caused OOM kills and repeated job restarts.
 trivy:
