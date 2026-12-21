@@ -41,6 +41,7 @@
 
       [Service]
       Type=oneshot
+      RemainAfterExit=yes
       ExecStart=/usr/bin/cpupower frequency-set -g performance
 
       [Install]
