@@ -13,6 +13,7 @@ kubeconfig.yaml
 !*.tfvars.example
 terraform/backend.hcl
 .collections/
+.ansible/
 
 # lock files só nos root modules do site (módulos não pinam provider)
 terraform/modules/**/.terraform.lock.hcl

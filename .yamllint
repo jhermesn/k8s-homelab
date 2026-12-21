@@ -1,6 +1,7 @@
 extends: default
 ignore: |
   ansible/.collections/
+  ansible/.ansible/
   .cache/
   **/templates/**
   gitops/root/templates/
