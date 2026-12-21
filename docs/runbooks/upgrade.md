@@ -17,7 +17,7 @@ Regras que caem na CKA e valem aqui:
 | Cilium suporta a minor nova | matriz de compatibilidade do Cilium (docs → *Kubernetes Compatibility*); se não suportar, suba o chart antes |
 | cluster-autoscaler da mesma minor | `gitops/platform/cluster-autoscaler/values.yaml` (`image.tag`) |
 | Imagem do etcd no CronJob de backup | `gitops/platform/etcd-backup/config/templates/cronjob.yaml` = versão que o `kubeadm upgrade plan` mostra |
-| Charts com `kubeVersion` restrito | `helm show chart <repo>/<chart> --version <v> \| grep kubeVersion` |
+| Charts com `kubeVersion` restrito | `helm show chart <repo>/<chart> --version <v> \| yq .kubeVersion` |
 | Backup recente | `kubectl -n kube-system create job --from=cronjob/etcd-backup pre-upgrade` |
 
 Os PRs de minor desses três itens estão desabilitados no Renovate de propósito (`renovate.json`): eles sobem junto com o cluster.
