@@ -12,4 +12,3 @@ components:
   istioCni: {enabled: true}
   ztunnel: {enabled: true}
   backstage: {enabled: true}
-  netpolDemo: {enabled: true}
