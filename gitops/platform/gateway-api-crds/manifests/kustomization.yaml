@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Version implemented by Cilium 1.20 (Documentation/conf.py: gateway_api_version).
+# Do not upgrade beyond the version supported by Cilium.
+resources:
+  - https://github.com/kubernetes-sigs/gateway-api//config/crd?ref=v1.6.3

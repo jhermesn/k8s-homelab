@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Render a checkout's child Applications into .argocd-preview/ for argocd-diff-preview"
+#USAGE arg "<checkout>" help="Repository checkout to render"
+#USAGE arg "<repo>" help="GitHub repository (owner/name) the preview Argo CD reads"
+# A real site repository is private, so both the template and site sources
+# point at <repo>; the missing site overrides are ignored (ignoreMissingValueFiles).
+# The root Application and the site-apps ApplicationSet read site files and are left out.
+set -euo pipefail
+
+checkout="$(realpath "${usage_checkout:?}")"
+url="https://github.com/${usage_repo:?}.git"
+if [[ ! -f "$checkout/copier.yml" ]]; then
+  echo "no copier.yml in $checkout: nothing to render"
+  exit 0
+fi
+
+site="$(mktemp -d)"
+trap 'rm -rf "$site"' EXIT
+copier copy --defaults --vcs-ref HEAD --quiet "$checkout" "$site"
+
+mkdir -p "$checkout/.argocd-preview"
+helm template root "$checkout/gitops/root" -f "$site/cluster-config.yaml" \
+  -f "$checkout/gitops/root/ci/everything-on-values.yaml" \
+  --set template.repoURL="$url" --set site.repoURL="$url" |
+  yq 'select(.kind == "Application" and .metadata.name != "root")' >"$checkout/.argocd-preview/applications.yaml"

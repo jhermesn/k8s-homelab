@@ -1,0 +1,115 @@
+---
+# Upgrades the control plane to cluster.kubernetesVersion from the site's cluster-config.yaml,
+# one minor version at a time. Pre-checks are in docs/runbooks/upgrade.md.
+#   ansible-playbook -i <site>/ansible/inventory.yml playbooks/upgrade.yml
+- name: Upgrade the control plane
+  hosts: control_plane
+  become: true
+  serial: 1
+  vars:
+    upgrade_kubeconfig: /etc/kubernetes/admin.conf
+    upgrade_node_name: "{{ ansible_facts.hostname }}"
+  pre_tasks:
+    - name: Load the site's cluster-config.yaml
+      ansible.builtin.include_vars:
+        file: "{{ site_config_file | default(inventory_dir ~ '/../cluster-config.yaml') }}"
+        name: cfg
+  tasks:
+    - name: Read the running node version
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ upgrade_kubeconfig }}"
+        kind: Node
+        name: "{{ upgrade_node_name }}"
+      register: upgrade_node
+
+    - name: Record the running and target versions
+      ansible.builtin.set_fact:
+        upgrade_from: "{{ upgrade_node.resources[0].status.nodeInfo.kubeletVersion[1:] }}"
+        upgrade_to: "{{ cfg.cluster.kubernetesVersion }}"
+
+    - name: Stop when the node already runs the target version
+      ansible.builtin.meta: end_host
+      when: upgrade_from == upgrade_to
+
+    - name: Allow only an upgrade of at most one minor version
+      ansible.builtin.assert:
+        that:
+          - upgrade_to is version(upgrade_from, '>')
+          - upgrade_to.split('.')[0] == upgrade_from.split('.')[0]
+          - (upgrade_to.split('.')[1] | int) - (upgrade_from.split('.')[1] | int) <= 1
+        fail_msg: "Cannot go from {{ upgrade_from }} to {{ upgrade_to }}: upgrade one minor version at a time."
+        quiet: true
+
+    # Switches the apt repository to the target minor; installed packages stay as they are.
+    - name: Point apt at the target minor version
+      ansible.builtin.include_role:
+        name: kubernetes
+
+    - name: Upgrade kubeadm
+      ansible.builtin.apt:
+        name: "kubeadm={{ upgrade_to }}-*"
+        update_cache: true
+        allow_change_held_packages: true
+
+    - name: Show the upgrade plan
+      ansible.builtin.command: kubeadm upgrade plan "v{{ upgrade_to }}"
+      register: upgrade_plan
+      changed_when: false
+
+    - name: Upgrade the control plane components
+      ansible.builtin.command: kubeadm upgrade apply --yes "v{{ upgrade_to }}"
+      changed_when: true
+
+    # On a single node every workload stops until the uncordon below.
+    - name: Drain the node
+      kubernetes.core.k8s_drain:
+        kubeconfig: "{{ upgrade_kubeconfig }}"
+        name: "{{ upgrade_node_name }}"
+        delete_options:
+          ignore_daemonsets: true
+          delete_emptydir_data: true
+          wait_timeout: 600
+
+    - name: Upgrade kubelet and kubectl
+      ansible.builtin.apt:
+        name: ["kubelet={{ upgrade_to }}-*", "kubectl={{ upgrade_to }}-*"]
+        allow_change_held_packages: true
+
+    - name: Keep the Kubernetes packages on hold
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [kubeadm, kubelet, kubectl]
+
+    - name: Restart kubelet
+      ansible.builtin.systemd_service:
+        name: kubelet
+        state: restarted
+        daemon_reload: true
+
+    - name: Uncordon the node
+      kubernetes.core.k8s_drain:
+        kubeconfig: "{{ upgrade_kubeconfig }}"
+        name: "{{ upgrade_node_name }}"
+        state: uncordon
+
+    - name: Wait until the node is Ready
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ upgrade_kubeconfig }}"
+        kind: Node
+        name: "{{ upgrade_node_name }}"
+        wait: true
+        wait_condition:
+          type: Ready
+          status: "True"
+        wait_timeout: 600
+      register: upgrade_ready
+
+    - name: Check the node reports the target version
+      ansible.builtin.assert:
+        that: upgrade_ready.resources[0].status.nodeInfo.kubeletVersion == 'v' ~ upgrade_to
+        quiet: true
+
+# Renders kubeadm-config for the new version and updates the host tools.
+- name: Reconverge the node
+  ansible.builtin.import_playbook: site.yml

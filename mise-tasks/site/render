@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Render site-template/ with the default answers into .site-render/"
+set -euo pipefail
+
+rm -rf .site-render
+copier copy --defaults --vcs-ref HEAD --quiet . .site-render

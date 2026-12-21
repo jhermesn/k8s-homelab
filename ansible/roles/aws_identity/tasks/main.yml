@@ -1,0 +1,24 @@
+---
+# The remaining AWS identity resources are managed by GitOps. This role handles
+# host files only: the token signing key and cluster CA.
+- name: Publish OIDC discovery documents to S3
+  ansible.builtin.include_tasks: oidc-discovery.yml
+
+# kubeadm join --discovery-token-ca-cert-hash is the SHA-256 of the CA's SubjectPublicKeyInfo.
+- name: Read the cluster CA
+  community.crypto.x509_certificate_info:
+    path: /etc/kubernetes/pki/ca.crt
+  register: aws_identity_ca
+  when: cfg.aws.spotWorkers.enabled | bool
+
+- name: Publish the CA hash to SSM (public data that identifies the API server)
+  community.aws.ssm_parameter:
+    name: "{{ aws_identity_ca_hash_param }}"
+    value: "sha256:{{ aws_identity_ca.public_key_fingerprints.sha256 | replace(':', '') }}"
+    string_type: String
+    overwrite_value: changed
+    description: Cluster CA SPKI hash for kubeadm join on Spot workers
+    region: "{{ cfg.aws.region }}"
+  delegate_to: localhost
+  become: false
+  when: cfg.aws.spotWorkers.enabled | bool

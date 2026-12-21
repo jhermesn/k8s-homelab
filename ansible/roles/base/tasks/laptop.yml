@@ -1,0 +1,77 @@
+---
+# Laptop profile for a device used as an always-on node.
+- name: Mask sleep, suspend, and hibernate targets
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: true
+  loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+
+- name: Create the logind drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ignore lid closure
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/10-lid.conf
+    content: |
+      [Login]
+      HandleLidSwitch=ignore
+      HandleLidSwitchExternalPower=ignore
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart logind
+
+- name: Install CPU frequency tools
+  ansible.builtin.apt:
+    name: [linux-tools-common, linux-tools-generic, "linux-tools-{{ ansible_facts.kernel }}"]
+    state: present
+
+- name: Create the performance governor service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/cpu-performance.service
+    content: |
+      [Unit]
+      Description=Set CPU governor to performance
+      After=multi-user.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/cpupower frequency-set -g performance
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable the performance governor service
+  ansible.builtin.systemd_service:
+    name: cpu-performance.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# SATA LPM with DIPM can cause BadCRC and CommWake errors on the SSD link.
+- name: Set SATA LPM boot parameters
+  ansible.builtin.copy:
+    dest: /etc/default/grub.d/99-homelab.cfg
+    content: |
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT ahci.mobile_lpm_policy=1"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Update grub
+
+# With a LUKS root disk, the crash kernel cannot unlock the disk without a
+# password, leaving the node in initramfs instead of rebooting.
+- name: Remove kdump-tools and its crashkernel boot parameter
+  ansible.builtin.apt:
+    name: kdump-tools
+    state: absent
+    purge: true
+  notify: Update grub

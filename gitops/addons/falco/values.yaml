@@ -1,0 +1,18 @@
+# Runtime security with the modern_ebpf driver (CO-RE, no kernel module).
+# The node uses panic_on_oops=1; Beyla uprobes have caused a kernel failure.
+# Falco uses tracepoints; enable it and monitor before keeping it enabled.
+driver:
+  kind: modern_ebpf
+collectors:
+  containerd:
+    enabled: true
+  docker:
+    enabled: false
+  crio:
+    enabled: false
+falcosidekick:
+  enabled: false
+tty: true
+resources:
+  requests: {cpu: 50m, memory: 256Mi}
+  limits: {memory: 512Mi}

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: gateway-config
+description: Cilium Gateway (hostNetwork) and routes for the platform UIs
+version: 0.1.0

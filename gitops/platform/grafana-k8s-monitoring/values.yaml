@@ -1,0 +1,49 @@
+# Cluster and host metrics, events, and pod logs go to Grafana Cloud.
+# App traces and OTLP use opentelemetry-collector, the cluster OTLP gateway.
+# The site sets cluster.name, destinations (URLs and usernames), and remoteConfig.
+clusterMetrics:
+  enabled: true
+  collector: alloy-metrics
+hostMetrics:
+  enabled: true
+  collector: alloy-metrics
+  linuxHosts:
+    enabled: true
+  windowsHosts:
+    enabled: false
+clusterEvents:
+  enabled: true
+  collector: alloy-singleton
+podLogsViaLoki:
+  enabled: true
+  collector: alloy-logs
+applicationObservability:
+  enabled: false
+autoInstrumentation:
+  # Disabled because Beyla/OBI eBPF uprobes caused a kernel oops on 7.0.0-38-generic;
+  # with panic_on_oops=1, the node panics.
+  enabled: false
+profiling:
+  enabled: false
+costMetrics:
+  enabled: false
+
+collectors:
+  alloy-metrics:
+    presets: [clustered, statefulset]
+  alloy-singleton:
+    presets: [singleton]
+  alloy-logs:
+    presets: [filesystem-log-reader, daemonset]
+
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+  node-exporter:
+    deploy: true
+  windows-exporter:
+    deploy: false
+  opencost:
+    deploy: false
+  kepler:
+    deploy: false

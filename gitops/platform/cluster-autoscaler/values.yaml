@@ -1,0 +1,48 @@
+# The site sets awsRegion, autoDiscovery.clusterName, and the IRSA role (env and annotation).
+cloudProvider: aws
+# The autoscaler minor version follows Kubernetes; chart 9.61 defaults to 1.37.
+image:
+  tag: v1.36.0
+
+rbac:
+  serviceAccount:
+    name: cluster-autoscaler
+
+# Explicit IRSA token injection, matching EKS without a pod identity webhook.
+extraEnv:
+  AWS_WEB_IDENTITY_TOKEN_FILE: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+  AWS_STS_REGIONAL_ENDPOINTS: regional
+extraVolumes:
+  - name: aws-iam-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: sts.amazonaws.com
+            expirationSeconds: 86400
+            path: token
+extraVolumeMounts:
+  - name: aws-iam-token
+    mountPath: /var/run/secrets/eks.amazonaws.com/serviceaccount
+    readOnly: true
+
+extraArgs:
+  expander: least-waste
+  balance-similar-node-groups: true
+  skip-nodes-with-local-storage: false
+  # Spot is billed per second, so scale down quickly when idle.
+  scale-down-unneeded-time: 5m
+  scale-down-delay-after-add: 5m
+  max-node-provision-time: 10m
+
+# Keep off Spot workers so the autoscaler cannot remove its own node.
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+resources:
+  requests: {cpu: 20m, memory: 128Mi}
+  limits: {memory: 384Mi}

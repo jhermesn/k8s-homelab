@@ -1,0 +1,310 @@
+# Template defaults. The site overrides these with cluster-config.yaml
+# (the root Application value file). Keys match site-template/cluster-config.yaml.jinja.
+template:
+  repoURL: ""
+  revision: main
+site:
+  repoURL: ""
+  revision: main
+
+cluster:
+  name: k8s-homelab
+  domain: example.com
+  apiEndpoint: ""
+  dualStack: true
+
+aws:
+  accountId: ""
+  region: ""
+  ssmPrefix: /k8s-homelab
+  spotWorkers:
+    enabled: false
+
+grafanaCloud:
+  enabled: false
+
+# Istio Ambient add-on: one switch for its four charts, which only work together.
+istio:
+  enabled: false
+
+# Each component becomes an Application. Sync waves control apply order:
+#   -5 CRDs | -4 CNI + Argo CD | -3 secrets | -2 base (certificates, storage, policy engine)
+#   -1 policies + gateway | 0 platform | 1 OTLP observability | 2 site apps
+# Fields:
+#   chart        -> upstream Helm chart (repo/name/version; Renovate updates versions)
+#   dir          -> gitops/platform/<dir>/ (values.yaml, manifests/, or config/)
+#   manifests    -> apply gitops/platform/<dir>/manifests (Kustomize or plain YAML)
+#   config       -> local chart at gitops/platform/<dir>/config with site values
+#   psa          -> namespace Pod Security level (privileged | baseline | restricted)
+#   project      -> AppProject (platform | addons)
+#   requires     -> render only when the site key is true (for example, grafanaCloud.enabled)
+#   protect      -> omit cascading finalizer to prevent accidental CNI or Argo CD removal
+components:
+  gatewayApiCrds:
+    enabled: true
+    wave: -5
+    dir: gateway-api-crds
+    namespace: default
+    manifests: true
+    protect: true
+
+  cilium:
+    enabled: true
+    wave: -4
+    dir: cilium
+    namespace: kube-system
+    protect: true
+    chart:
+      repo: https://helm.cilium.io
+      name: cilium
+      version: 1.20.6
+
+  argocd:
+    enabled: true
+    wave: -4
+    dir: argocd
+    namespace: argocd
+    psa: baseline
+    protect: true
+    chart:
+      repo: https://argoproj.github.io/argo-helm
+      name: argo-cd
+      version: 10.20.12
+
+  externalSecrets:
+    enabled: true
+    wave: -3
+    dir: external-secrets
+    namespace: external-secrets
+    psa: restricted
+    config: true
+    chart:
+      repo: https://charts.external-secrets.io
+      name: external-secrets
+      version: 2.15.0
+
+  certManager:
+    enabled: true
+    wave: -2
+    dir: cert-manager
+    namespace: cert-manager
+    psa: restricted
+    config: true
+    chart:
+      repo: https://charts.jetstack.io
+      name: cert-manager
+      version: v1.22.0
+
+  localPathProvisioner:
+    enabled: true
+    wave: -2
+    dir: local-path-provisioner
+    namespace: local-path-storage
+    psa: privileged # helper pods montam hostPath
+    manifests: true
+
+  kyverno:
+    enabled: true
+    wave: -2
+    dir: kyverno
+    namespace: kyverno
+    psa: restricted
+    chart:
+      repo: https://kyverno.github.io/kyverno
+      name: kyverno
+      version: 3.10.0
+
+  kyvernoPolicies:
+    enabled: true
+    wave: -1
+    dir: kyverno-policies
+    namespace: kyverno
+    manifests: true
+
+  gateway:
+    enabled: true
+    wave: -1
+    dir: gateway
+    namespace: gateway
+    psa: restricted
+    config: true
+
+  cloudflared:
+    enabled: true
+    wave: 0
+    dir: cloudflared
+    namespace: cloudflare-tunnel
+    psa: privileged # hostNetwork reaches the Gateway Envoy at 127.0.0.1
+    config: true
+
+  # Daily etcd and PKI snapshot to S3 (IRSA, PutObject only).
+  etcdBackup:
+    enabled: true
+    wave: 0
+    dir: etcd-backup
+    namespace: kube-system
+    config: true
+
+  clusterAutoscaler:
+    enabled: true
+    wave: 0
+    dir: cluster-autoscaler
+    namespace: kube-system
+    requires: aws.spotWorkers.enabled
+    chart:
+      repo: https://kubernetes.github.io/autoscaler
+      name: cluster-autoscaler
+      version: 9.61.0
+
+  awsNodeTerminationHandler:
+    enabled: true
+    wave: 0
+    dir: aws-node-termination-handler
+    namespace: kube-system
+    requires: aws.spotWorkers.enabled
+    chart:
+      # OCI: Argo CD requires the repository to be declared with enableOCI (gitops/platform/argocd/values.yaml)
+      repo: public.ecr.aws/aws-ec2/helm
+      name: aws-node-termination-handler
+      version: 0.27.7
+
+  trivyOperator:
+    enabled: true
+    wave: 0
+    dir: trivy-operator
+    namespace: trivy-system
+    psa: privileged # node-collector (CIS) monta paths do host
+    chart:
+      repo: https://aquasecurity.github.io/helm-charts/
+      name: trivy-operator
+      version: 0.39.0
+
+  grafanaK8sMonitoring:
+    enabled: true
+    wave: 0
+    dir: grafana-k8s-monitoring
+    namespace: monitoring
+    psa: privileged # node-exporter (hostNetwork/hostPID) and host log access
+    requires: grafanaCloud.enabled
+    config: true
+    chart:
+      repo: https://grafana.github.io/helm-charts
+      name: k8s-monitoring
+      version: 4.6.4
+
+  kubePrometheusStack:
+    enabled: true
+    wave: 0
+    dir: kube-prometheus-stack
+    namespace: monitoring
+    psa: privileged
+    config: true
+    chart:
+      repo: https://prometheus-community.github.io/helm-charts
+      name: kube-prometheus-stack
+      version: 96.9.1
+
+  opentelemetryCollector:
+    enabled: true
+    wave: 1
+    dir: opentelemetry-collector
+    namespace: monitoring
+    psa: privileged
+    chart:
+      repo: https://open-telemetry.github.io/opentelemetry-helm-charts
+      name: opentelemetry-collector
+      version: 0.185.0
+
+  argoRollouts:
+    enabled: true
+    wave: 0
+    dir: argo-rollouts
+    namespace: argo-rollouts
+    psa: restricted
+    chart:
+      repo: https://argoproj.github.io/argo-helm
+      name: argo-rollouts
+      version: 2.44.1
+
+  # ---------------- add-ons (disabled by default; enable in the site cluster-config.yaml)
+  falco:
+    enabled: false
+    wave: 0
+    project: addons
+    dir: falco
+    namespace: falco
+    psa: privileged
+    chart:
+      repo: https://falcosecurity.github.io/charts
+      name: falco
+      version: 9.2.2
+
+  istioBase:
+    enabled: true
+    requires: istio.enabled
+    wave: -1
+    project: addons
+    dir: istio-base
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://blob.istio.io/istio-release/charts
+      name: base
+      version: 1.32.2
+
+  istiod:
+    enabled: true
+    requires: istio.enabled
+    wave: 0
+    project: addons
+    dir: istiod
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://blob.istio.io/istio-release/charts
+      name: istiod
+      version: 1.32.2
+
+  istioCni:
+    enabled: true
+    requires: istio.enabled
+    wave: 0
+    project: addons
+    dir: istio-cni
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://blob.istio.io/istio-release/charts
+      name: cni
+      version: 1.32.2
+
+  ztunnel:
+    enabled: true
+    requires: istio.enabled
+    wave: 1
+    project: addons
+    dir: ztunnel
+    namespace: istio-system
+    psa: privileged
+    chart:
+      repo: https://blob.istio.io/istio-release/charts
+      name: ztunnel
+      version: 1.32.2
+
+  backstage:
+    enabled: false
+    wave: 1
+    project: addons
+    dir: backstage
+    namespace: backstage
+    psa: restricted
+    chart:
+      repo: https://backstage.github.io/charts
+      name: backstage
+      version: 2.13.0
+
+# Site apps: ApplicationSet over <site>/apps/* (one directory per app and namespace).
+apps:
+  enabled: true
+  wave: 2
+  path: apps

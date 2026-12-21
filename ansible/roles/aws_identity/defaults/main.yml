@@ -1,0 +1,3 @@
+---
+# SSM parameter where Spot workers read the CA hash to validate kubeadm join discovery.
+aws_identity_ca_hash_param: "{{ cfg.aws.ssmPrefix }}/spot-worker/kubeadm-ca-cert-hash"

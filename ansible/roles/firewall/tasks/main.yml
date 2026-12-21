@@ -1,0 +1,58 @@
+---
+- name: Install UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Set default firewall policies
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    default: "{{ item.policy }}"
+  loop:
+    - {direction: incoming, policy: deny}
+    - {direction: outgoing, policy: allow}
+
+- name: Allow SSH over the tailnet
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "22"
+    proto: tcp
+
+# Runs after the tailnet rule so removing the LAN rule never leaves SSH closed.
+- name: Allow SSH on every interface until it is restricted to the tailnet
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+    delete: "{{ ssh_only_via_tailscale | bool }}"
+
+# Allow only the ports tailnet nodes (Spot workers) need on the control plane.
+# etcd, scheduler, and controller-manager listen on 127.0.0.1.
+- name: Allow Kubernetes and Cilium ports on tailscale0
+  community.general.ufw:
+    rule: allow
+    interface: tailscale0
+    direction: in
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop:
+    - {port: "6443", proto: tcp, comment: kube-apiserver}
+    - {port: "10250", proto: tcp, comment: kubelet}
+    - {port: "8472", proto: udp, comment: cilium-vxlan}
+    - {port: "4240", proto: tcp, comment: cilium-health}
+    - {port: "4244", proto: tcp, comment: hubble-peer}
+
+# Pods (Alloy, Prometheus, Hubble relay) access host services such as kubelet,
+# node-exporter, and the hostNetwork gateway.
+- name: Allow pod CIDR traffic to the host
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ item }}"
+    comment: pod-cidr
+  loop: "{{ [cfg.cluster.network.podCIDRv4] + ([cfg.cluster.network.podCIDRv6] if cfg.cluster.dualStack | bool else []) }}"
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled

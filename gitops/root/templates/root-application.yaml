@@ -1,0 +1,26 @@
+# Self-management: this chart renders the root Application after Ansible applies it once.
+# To upgrade the template, change template.revision in the site cluster-config.yaml (Renovate PR).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.template.repoURL }}
+      targetRevision: {{ .Values.template.revision }}
+      path: gitops/root
+      helm:
+        valueFiles:
+          - $site/cluster-config.yaml
+    - repoURL: {{ .Values.site.repoURL }}
+      targetRevision: {{ .Values.site.revision }}
+      ref: site
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

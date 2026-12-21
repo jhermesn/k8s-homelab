@@ -1,0 +1,7 @@
+---
+# Root of the template checkout on the controller.
+gitops_template_root: "{{ playbook_dir }}/../.."
+gitops_platform_dir: "{{ gitops_template_root }}/gitops/platform"
+gitops_root_values: "{{ lookup('ansible.builtin.file', gitops_template_root + '/gitops/root/values.yaml') | from_yaml }}"
+gitops_kubeconfig: /etc/kubernetes/admin.conf
+gitops_site_repo_key_param: "{{ cfg.aws.ssmPrefix }}/argocd/site-repo-ssh-key"

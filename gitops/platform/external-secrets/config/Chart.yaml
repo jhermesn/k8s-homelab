@@ -1,0 +1,4 @@
+apiVersion: v2
+name: external-secrets-config
+description: IRSA ServiceAccount and ClusterSecretStore for SSM Parameter Store
+version: 0.1.0

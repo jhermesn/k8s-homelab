@@ -1,0 +1,43 @@
+---
+- name: Install containerd from the distribution package
+  ansible.builtin.apt:
+    name: containerd
+    state: present
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/containerd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# containerd 2.x supplies the remaining defaults.
+- name: Configure containerd to use the systemd cgroup driver
+  ansible.builtin.copy:
+    dest: /etc/containerd/config.toml
+    content: |
+      version = 3
+
+      [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+        SystemdCgroup = true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart containerd
+
+- name: Configure crictl to use containerd
+  ansible.builtin.copy:
+    dest: /etc/crictl.yaml
+    content: |
+      runtime-endpoint: unix:///run/containerd/containerd.sock
+      image-endpoint: unix:///run/containerd/containerd.sock
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable containerd
+  ansible.builtin.systemd_service:
+    name: containerd
+    enabled: true
+    state: started

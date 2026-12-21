@@ -1,0 +1,13 @@
+---
+# Run once after site.yml to install Gateway API CRDs, Cilium, Argo CD, and the root Application.
+#   ansible-playbook -i <site>/ansible/inventory.yml playbooks/bootstrap-gitops.yml
+- name: Bootstrap GitOps
+  hosts: control_plane
+  become: true
+  pre_tasks:
+    - name: Load the site's cluster-config.yaml
+      ansible.builtin.include_vars:
+        file: "{{ site_config_file | default(inventory_dir ~ '/../cluster-config.yaml') }}"
+        name: cfg
+  roles:
+    - gitops_bootstrap

@@ -1,0 +1,11 @@
+# IMDS mode (DaemonSet on Spot nodes) drains nodes on interruption notices
+# (2 min) and rebalance recommendations. No SQS or EventBridge resources.
+enableSpotInterruptionDraining: true
+enableRebalanceMonitoring: true
+enableRebalanceDraining: true
+enableScheduledEventDraining: true
+daemonsetNodeSelector:
+  node.kubernetes.io/lifecycle: spot
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 64Mi}

@@ -1,0 +1,48 @@
+# External tokens: Terraform creates only the parameter. Set the real value with
+# the CLI so it never passes through tfvars or state:
+#   aws ssm put-parameter --overwrite --type SecureString --name <name> --value '<value>'
+# External Secrets Operator syncs the values to cluster Secrets.
+locals {
+  manual_secrets = merge(
+    {
+      "cert-manager/cloudflare-api-token" = "Cloudflare token (Zone > DNS Write and Zone > Zone Read) for cert-manager DNS-01"
+      "grafana-cloud/token"               = "Grafana Cloud Access Policy token (k8s-monitoring/OTel)"
+      "argocd/site-repo-ssh-key"          = "Private key for the site's read-only deploy key (Argo CD)"
+    },
+    var.spot_workers.enabled ? {
+      "spot-worker/tailscale-authkey" = "Tailscale auth key (ephemeral, pre-approved, tagged) or OAuth client secret"
+      # spot-worker/kubeadm-token: created by the ESO PushSecret and must not already exist.
+      # spot-worker/kubeadm-ca-cert-hash: published by the Ansible kubeadm role.
+    } : {}
+  )
+}
+
+resource "aws_ssm_parameter" "manual" {
+  for_each    = local.manual_secrets
+  name        = "${var.ssm_prefix}/${each.key}"
+  description = each.value
+  type        = "SecureString"
+  value       = "CHANGE_ME"
+  key_id      = var.kms_key_arn
+  tags        = local.tags
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
+# kube-apiserver EncryptionConfiguration secretbox key (32 bytes).
+# Generated here so it survives node replacement. Without it, Secrets in a
+# restored etcd snapshot cannot be read. Stored in state (private KMS-encrypted bucket).
+resource "random_bytes" "encryption_key" {
+  length = 32
+}
+
+resource "aws_ssm_parameter" "encryption_key" {
+  name        = "${var.ssm_prefix}/kube-apiserver/encryption-key"
+  description = "EncryptionConfiguration secretbox key (Secrets in etcd)"
+  type        = "SecureString"
+  value       = random_bytes.encryption_key.base64
+  key_id      = var.kms_key_arn
+  tags        = local.tags
+}

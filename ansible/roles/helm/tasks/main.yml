@@ -1,0 +1,28 @@
+---
+# Helm is installed on the host for bootstrapping Cilium and Argo CD.
+- name: Create the versioned Helm directory
+  ansible.builtin.file:
+    path: "/opt/helm-{{ helm_version }}"
+    state: directory
+    mode: "0755"
+
+- name: Download Helm with a pinned checksum
+  ansible.builtin.get_url:
+    url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+    dest: "/var/cache/helm-{{ helm_version }}.tar.gz"
+    checksum: "sha256:{{ helm_sha256 }}"
+    mode: "0644"
+
+- name: Extract Helm
+  ansible.builtin.unarchive:
+    src: "/var/cache/helm-{{ helm_version }}.tar.gz"
+    dest: "/opt/helm-{{ helm_version }}"
+    remote_src: true
+    extra_opts: [--strip-components=1, linux-amd64/helm]
+    creates: "/opt/helm-{{ helm_version }}/helm"
+
+- name: Link Helm into /usr/local/bin
+  ansible.builtin.file:
+    src: "/opt/helm-{{ helm_version }}/helm"
+    dest: /usr/local/bin/helm
+    state: link

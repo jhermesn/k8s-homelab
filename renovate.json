@@ -1,0 +1,75 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
+  "schedule": ["before 9am on monday"],
+  "labels": ["dependencies"],
+  "helm-values": {
+    "managerFilePatterns": ["gitops/*/*/values.yaml"]
+  },
+  "kubernetes": {
+    "managerFilePatterns": ["gitops/*/*/manifests/*.yaml", "site-template/apps/**/*.yaml.jinja"]
+  },
+  "customManagers": [
+    {
+      "customType": "jsonata",
+      "description": "Upstream charts of the app-of-apps (components.*.chart in gitops/root/values.yaml)",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["gitops/root/values.yaml"],
+      "matchStrings": [
+        "components.*.chart.($contains(repo, '://') ? {'datasource': 'helm', 'depName': name, 'currentValue': version, 'registryUrl': repo} : {'datasource': 'docker', 'depName': repo & '/' & name, 'currentValue': version})"
+      ]
+    },
+    {
+      "customType": "jsonata",
+      "description": "Images pinned by digest in the local charts (images.* in config/values.yaml)",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["gitops/*/*/config/values.yaml"],
+      "matchStrings": ["images.*.{'depName': repository, 'currentValue': tag, 'currentDigest': digest}"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "jsonata",
+      "description": "Binaries the Ansible roles download from GitHub releases",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["ansible/roles/helm/defaults/main.yml"],
+      "matchStrings": ["{'depName': 'helm/helm', 'currentValue': helm_version}"],
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "jsonata",
+      "description": "Binaries the Ansible roles download from GitHub releases",
+      "fileFormat": "yaml",
+      "managerFilePatterns": ["ansible/roles/kubernetes/defaults/main.yml"],
+      "matchStrings": ["{'depName': 'etcd-io/etcd', 'currentValue': etcd_client_version}"],
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Ansible downloads pin a SHA-256 next to the version: the PR needs the new checksum before merging",
+      "matchDepNames": ["etcd-io/etcd", "helm/helm"],
+      "prBodyNotes": ["Update the matching `*_sha256` (from the release checksums file) before merging."]
+    },
+    {
+      "description": "Track the Kubernetes minor: bump together with the cluster upgrade (docs/runbooks/upgrade.md)",
+      "matchPackageNames": ["registry.k8s.io/autoscaling/cluster-autoscaler", "registry.k8s.io/etcd", "etcd-io/etcd"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "Gateway API: only the version Cilium implements (see the kustomization comment)",
+      "matchPackageNames": ["kubernetes-sigs/gateway-api", "github.com/kubernetes-sigs/gateway-api"],
+      "enabled": false
+    },
+    {
+      "description": "Istio: the four charts move together",
+      "matchDepNames": ["base", "istiod", "cni", "ztunnel"],
+      "groupName": "istio"
+    },
+    {
+      "description": "Argo: one group",
+      "matchDepNames": ["argo-cd", "argo-rollouts"],
+      "groupName": "argo"
+    }
+  ]
+}

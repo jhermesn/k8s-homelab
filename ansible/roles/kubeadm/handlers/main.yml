@@ -1,0 +1,11 @@
+---
+# Policies are read only when the API server starts. Stop its container so
+# kubelet recreates the static pod.
+- name: Restart kube-apiserver
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ids=$(crictl ps --name kube-apiserver -q)
+    [ -z "$ids" ] || crictl stop $ids
+  args:
+    executable: /bin/bash
+  changed_when: true

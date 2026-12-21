@@ -1,0 +1,85 @@
+# Example application: each directory in apps/ becomes an Application (ApplicationSet
+# site-apps) in a namespace with the same name, with restricted PSA and Kyverno in Enforce mode.
+# Canary rollout (Argo Rollouts), HTTPRoute on the Gateway, and CiliumNetworkPolicy.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: hello
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: hello}
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50
+        - pause: {duration: 2m}
+  template:
+    metadata:
+      labels: {app: hello}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: hello
+          # Pin by digest; Renovate updates the tag and digest through a pull request.
+          image: mccutchen/go-httpbin:2.26.0@sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4
+          ports:
+            - {containerPort: 8080, name: http}
+          env:
+            # Send OTLP traces and metrics to the cluster gateway.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://opentelemetry-collector.monitoring:4318
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          readinessProbe:
+            httpGet: {path: /status/200, port: http}
+          livenessProbe:
+            httpGet: {path: /status/200, port: http}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+spec:
+  selector: {app: hello}
+  ports:
+    - {port: 80, targetPort: http, name: http}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hello
+spec:
+  parentRefs:
+    - name: cilium-gateway
+      namespace: gateway
+  hostnames: ["hello.{{ domain }}"] # Also set cloudflare.hostnames.hello in cluster-config.yaml
+  rules:
+    - backendRefs:
+        - name: hello
+          port: 80
+---
+# Cilium Gateway's Envoy uses the reserved "ingress" identity. A NetworkPolicy
+# with a namespaceSelector for the `gateway` namespace will not match and blocks traffic.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hello-ingress
+spec:
+  endpointSelector:
+    matchLabels: {app: hello}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
