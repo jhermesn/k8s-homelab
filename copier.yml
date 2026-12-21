@@ -34,8 +34,8 @@ domain:
 
 api_endpoint:
   type: str
-  help: Tailscale MagicDNS name (or 100.x address) of the control plane
-  default: homelab.example.ts.net
+  help: Tailscale IPv4 (100.x) of the control plane. Not the MagicDNS name, which host-network pods such as Cilium cannot resolve
+  default: 100.64.0.1
 
 aws_account_id:
   type: str
