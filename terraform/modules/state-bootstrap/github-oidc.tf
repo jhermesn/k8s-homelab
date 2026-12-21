@@ -20,11 +20,6 @@ data "aws_iam_openid_connect_provider" "github" {
   url   = "https://${local.gh_oidc_host}"
 }
 
-moved {
-  from = aws_iam_openid_connect_provider.github
-  to   = aws_iam_openid_connect_provider.github[0]
-}
-
 data "aws_iam_policy_document" "gh_trust" {
   for_each = {
     plan  = "repo:${var.github_repository}:pull_request"
