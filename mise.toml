@@ -12,12 +12,14 @@ yq = "4.55.1"
 terraform = "1.17.3"
 tflint = "0.66.0"
 uv = "0.14.0"
-yamllint = "1.38.0"
-"pipx:ansible-core" = { version = "2.22.1", uvx_args = "--with boto3==1.45.5" }
-"pipx:ansible-lint" = { version = "26.11.1", uvx_args = "--with ansible-core==2.22.1 --with boto3==1.45.5" }
 
 [env]
 KUBE_VERSION = "1.36.0"
+# Python tools (Ansible, ansible-lint, yamllint) come from pyproject.toml + uv.lock.
+_.path = [".venv/bin"]
+
+[hooks]
+postinstall = "uv sync --locked"
 
 [tasks.validate]
 description = "Todas as validações do CI"
