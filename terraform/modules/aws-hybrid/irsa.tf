@@ -89,7 +89,7 @@ data "aws_iam_policy_document" "etcd_backup" {
   statement {
     sid       = "PutSnapshots"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.etcd_backup.arn}/etcd/*"]
+    resources = ["${module.etcd_backup.s3_bucket_arn}/etcd/*"]
   }
 
   statement {

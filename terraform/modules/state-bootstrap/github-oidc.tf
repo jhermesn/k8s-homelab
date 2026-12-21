@@ -54,13 +54,13 @@ data "aws_iam_policy_document" "state_and_secrets" {
   statement {
     sid       = "StateList"
     actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.state.arn]
+    resources = [module.state.s3_bucket_arn]
   }
 
   statement {
     sid       = "StateRW"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = ["${aws_s3_bucket.state.arn}/*"]
+    resources = ["${module.state.s3_bucket_arn}/*"]
   }
 
   statement {

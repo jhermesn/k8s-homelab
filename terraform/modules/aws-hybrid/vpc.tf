@@ -9,53 +9,18 @@ data "aws_availability_zones" "available" {
 # checkov:skip=CKV2_AWS_11: Flow logs (CloudWatch/S3 plus storage) would cost more
 # than the worker they protect. The security group denies all ingress, leaving
 # nothing to investigate on a single Spot instance with no ingress.
-resource "aws_vpc" "this" {
-  count                = local.workers
-  cidr_block           = "10.60.0.0/16"
-  enable_dns_support   = true
-  enable_dns_hostnames = true
-  tags                 = merge(local.tags, { Name = "${var.cluster_name}-spot" })
-}
+module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "6.9.0"
 
-resource "aws_default_security_group" "this" {
-  count  = local.workers
-  vpc_id = aws_vpc.this[0].id
-  # Intentionally has no rules. Resources must not use the default security group;
-  # the worker launch template explicitly uses aws_security_group.spot_worker[0].
-}
+  create_vpc = local.workers == 1
+  name       = "${var.cluster_name}-spot"
+  cidr       = "10.60.0.0/16"
+  azs        = slice(data.aws_availability_zones.available.names, 0, 2)
+  # Subnets do not map public IPs; only the Spot launch template asks for one.
+  public_subnets = [for index in range(2) : cidrsubnet("10.60.0.0/16", 8, index)]
 
-resource "aws_internet_gateway" "this" {
-  count  = local.workers
-  vpc_id = aws_vpc.this[0].id
-  tags   = merge(local.tags, { Name = "${var.cluster_name}-spot" })
-}
-
-resource "aws_subnet" "public" {
-  count             = 2 * local.workers
-  vpc_id            = aws_vpc.this[0].id
-  cidr_block        = cidrsubnet(aws_vpc.this[0].cidr_block, 8, count.index)
-  availability_zone = data.aws_availability_zones.available.names[count.index]
-  # Only the Spot worker launch template (network_interfaces) assigns a public IP;
-  # instances launched in this subnet do not get one by default.
-  tags = merge(local.tags, { Name = "${var.cluster_name}-spot-${count.index}" })
-}
-
-resource "aws_route_table" "public" {
-  count  = local.workers
-  vpc_id = aws_vpc.this[0].id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.this[0].id
-  }
-
-  tags = merge(local.tags, { Name = "${var.cluster_name}-spot" })
-}
-
-resource "aws_route_table_association" "public" {
-  count          = 2 * local.workers
-  subnet_id      = aws_subnet.public[count.index].id
-  route_table_id = aws_route_table.public[0].id
+  tags = local.tags
 }
 
 # checkov:skip=CKV2_AWS_5: Attached through network_interfaces.security_groups
@@ -64,7 +29,7 @@ resource "aws_route_table_association" "public" {
 resource "aws_security_group" "spot_worker" {
   count       = local.workers
   name_prefix = "${var.cluster_name}-spot-"
-  vpc_id      = aws_vpc.this[0].id
+  vpc_id      = module.vpc.vpc_id
   description = "Spot worker with no ingress rules; outbound connections only (Tailscale)"
 
   egress {
