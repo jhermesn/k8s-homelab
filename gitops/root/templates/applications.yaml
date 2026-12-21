@@ -85,6 +85,8 @@ spec:
       automated sync of the same revision otherwise. */}}
     retry:
       limit: -1
+      # A retrying sync picks up a new revision instead of replaying the failed one.
+      refresh: true
       backoff:
         duration: 10s
         factor: 2
