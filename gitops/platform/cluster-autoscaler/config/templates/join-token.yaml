@@ -1,0 +1,167 @@
+{{- /*
+Spot workers join with a short-lived bootstrap token that this CronJob rotates:
+  issue (aws-cli image, has a shell) -> apply the bootstrap-token Secret (kubectl)
+  -> publish "<id>.<secret>" to SSM (aws-cli, IRSA).
+The token lives 25 h and is replaced every 12 h; the kubelet uses it only for TLS
+bootstrap and then its own certificate. The PostSync Job issues the first token.
+*/ -}}
+{{- define "joinToken.pod" -}}
+serviceAccountName: join-token-publisher
+# kubectl applies the Secret with this ServiceAccount's own token.
+automountServiceAccountToken: true
+restartPolicy: OnFailure
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile: {type: RuntimeDefault}
+initContainers:
+  - name: issue
+    image: "{{ with .Values.images.awsCli }}{{ .repository }}:{{ .tag }}@{{ .digest }}{{ end }}"
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        secret="$(tr -dc 'a-z0-9' </dev/urandom | head -c 16)"
+        expires="$(date -u -d '+25 hours' +%Y-%m-%dT%H:%M:%SZ)"
+        cat >/work/secret.yaml <<EOF
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: bootstrap-token-${TOKEN_ID}
+          namespace: kube-system
+        type: bootstrap.kubernetes.io/token
+        stringData:
+          token-id: ${TOKEN_ID}
+          token-secret: ${secret}
+          expiration: ${expires}
+          usage-bootstrap-authentication: "true"
+          usage-bootstrap-signing: "true"
+          auth-extra-groups: system:bootstrappers:kubeadm:default-node-token
+          description: Spot worker join token (join-token CronJob)
+        EOF
+        printf '%s.%s' "${TOKEN_ID}" "${secret}" >/work/token
+    env:
+      - {name: TOKEN_ID, value: spotwk}
+    securityContext: &hardened
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: ["ALL"]}
+    resources: &res
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+    volumeMounts:
+      - {name: work, mountPath: /work}
+  - name: apply
+    image: "{{ with .Values.images.kubectl }}{{ .repository }}:{{ .tag }}@{{ .digest }}{{ end }}"
+    args: [apply, --server-side, --field-manager=join-token, --force-conflicts, -f, /work/secret.yaml]
+    securityContext: *hardened
+    resources: *res
+    volumeMounts:
+      - {name: work, mountPath: /work, readOnly: true}
+containers:
+  - name: publish
+    image: "{{ with .Values.images.awsCli }}{{ .repository }}:{{ .tag }}@{{ .digest }}{{ end }}"
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        aws ssm put-parameter --overwrite --type SecureString --key-id "alias/${CLUSTER}" \
+          --name "${PARAM}" --value file:///work/token \
+          --description "Spot worker bootstrap token (join-token CronJob)" >/dev/null
+        echo "published ${PARAM}"
+    env:
+      - {name: CLUSTER, value: {{ .Values.cluster.name | quote }}}
+      - {name: PARAM, value: {{ printf "%s/spot-worker/kubeadm-token" .Values.aws.ssmPrefix | quote }}}
+      - {name: AWS_REGION, value: {{ .Values.aws.region | quote }}}
+      - {name: AWS_ROLE_ARN, value: {{ .Values.roles.joinTokenPublisher | quote }}}
+      - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/secrets/sts/token}
+      - {name: HOME, value: /tmp}
+    securityContext: *hardened
+    resources: *res
+    volumeMounts:
+      - {name: work, mountPath: /work, readOnly: true}
+      - {name: sts-token, mountPath: /var/run/secrets/sts, readOnly: true}
+      - {name: tmp, mountPath: /tmp}
+volumes:
+  - name: work
+    emptyDir: {medium: Memory, sizeLimit: 1Mi}
+  - name: tmp
+    emptyDir: {}
+  - name: sts-token
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: sts.amazonaws.com
+            expirationSeconds: 3600
+            path: token
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: join-token-publisher
+  namespace: kube-system
+  annotations:
+    eks.amazonaws.com/role-arn: {{ .Values.roles.joinTokenPublisher }}
+automountServiceAccountToken: false
+---
+# Only this one Secret: create cannot be limited by name, get and patch are.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: join-token
+  namespace: kube-system
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [bootstrap-token-spotwk]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: join-token
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: join-token
+subjects:
+  - kind: ServiceAccount
+    name: join-token-publisher
+    namespace: kube-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: join-token
+  namespace: kube-system
+spec:
+  schedule: "0 */12 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          {{- include "joinToken.pod" . | nindent 10 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: join-token-initial
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      {{- include "joinToken.pod" . | nindent 6 }}

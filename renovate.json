@@ -52,7 +52,7 @@
     },
     {
       "description": "Track the Kubernetes minor: bump together with the cluster upgrade (docs/runbooks/upgrade.md)",
-      "matchPackageNames": ["registry.k8s.io/autoscaling/cluster-autoscaler", "registry.k8s.io/etcd", "etcd-io/etcd"],
+      "matchPackageNames": ["registry.k8s.io/autoscaling/cluster-autoscaler", "registry.k8s.io/etcd", "registry.k8s.io/kubectl", "etcd-io/etcd"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
     },

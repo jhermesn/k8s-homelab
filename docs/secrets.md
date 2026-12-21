@@ -17,7 +17,7 @@ etcd stores Secrets encrypted with secretbox (`EncryptionConfiguration`).
 | `<prefix>/spot-worker/tailscale-authkey` | TF aws (placeholder) | you, if `spotWorkers.enabled` | Spot worker user data |
 | `<prefix>/cloudflared/tunnel-token` | TF cloudflare (actual value) | automatic | cloudflared |
 | `<prefix>/kube-apiserver/encryption-key` | TF aws (`random_bytes`) | automatic | Ansible → EncryptionConfiguration |
-| `<prefix>/spot-worker/kubeadm-token` | ESO `PushSecret` (rotates every 12 h) | automatic | Spot worker user data |
+| `<prefix>/spot-worker/kubeadm-token` | `join-token` CronJob in kube-system (rotates every 12 h) | automatic | Spot worker user data |
 | `<prefix>/spot-worker/kubeadm-ca-cert-hash` | Ansible (`String`, not a secret) | automatic | Spot worker user data |
 
 Placeholders start with `CHANGE_ME`, and Terraform ignores value changes
@@ -47,9 +47,7 @@ ESO rereads parameters according to each `ExternalSecret`'s `refreshInterval` (1
 
 ## Notes
 
-- **Do not create `spot-worker/kubeadm-token` manually.** ESO only overwrites parameters it
-  created itself (tag `managed-by=external-secrets`). If it already exists without the tag, delete it
-  and let the `PushSecret` recreate it.
+- **Rotate the Spot join token now** with `kubectl create job -n kube-system --from=cronjob/join-token join-token-manual`.
 - **etcd encryption key.** Losing `kube-apiserver/encryption-key` makes Secrets in any snapshot
   unreadable. The key is stored in Terraform state (a bucket with SSE-KMS) and in SSM.
 - **Tailscale authkey.** Prefer an OAuth client secret (`tskey-client-*`, which does not expire). User data

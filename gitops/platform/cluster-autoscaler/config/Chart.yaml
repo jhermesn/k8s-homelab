@@ -1,0 +1,4 @@
+apiVersion: v2
+name: cluster-autoscaler-config
+description: Rotating kubeadm join token for Spot workers, published to SSM with IRSA
+version: 0.1.0
