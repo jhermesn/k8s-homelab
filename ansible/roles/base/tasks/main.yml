@@ -1,4 +1,13 @@
 ---
+# python3-kubernetes >= 24.2 (exigido pelo kubernetes.core) só vem do apt a partir do 26.04.
+- name: Exigir Ubuntu 26.04 LTS ou mais novo
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version is version('26.04', '>=')
+    fail_msg: "Suportado: Ubuntu >= 26.04 (encontrado {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }})"
+    quiet: true
+
 - name: Atualizar cache do apt
   ansible.builtin.apt:
     update_cache: true

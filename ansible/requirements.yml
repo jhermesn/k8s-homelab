@@ -9,3 +9,7 @@ collections:
     version: 12.2.0
   - name: community.aws # ssm_parameter (publica o hash da CA no controller)
     version: 12.1.0
+  - name: kubernetes.core # helm, k8s e k8s_taint no nó (python3-kubernetes do apt)
+    version: 7.0.0
+  - name: community.crypto # x509_certificate_info (hash da CA para o join)
+    version: 3.7.0

@@ -68,19 +68,18 @@
     state: stopped
   when: base_kdump.stat.exists
 
+- name: Drop-ins do grub
+  ansible.builtin.find:
+    paths: /etc/default/grub.d
+    patterns: "*.cfg"
+  register: base_grub_dropins
+
 - name: Remover crashkernel= dos drop-ins do grub
-  ansible.builtin.shell: |
-    set -euo pipefail
-    changed=0
-    for f in /etc/default/grub.d/*.cfg; do
-      [ -f "$f" ] || continue
-      if grep -qE '^[^#].*crashkernel=' "$f"; then
-        sed -i 's/^\([^#].*crashkernel=.*\)$/#\1/' "$f"; changed=1
-      fi
-    done
-    echo "$changed"
-  args:
-    executable: /bin/bash
-  register: base_crashkernel
-  changed_when: base_crashkernel.stdout == "1"
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '^([^#].*crashkernel=.*)$'
+    replace: '#\1'
+  loop: "{{ base_grub_dropins.files }}"
+  loop_control:
+    label: "{{ item.path }}"
   notify: Update grub

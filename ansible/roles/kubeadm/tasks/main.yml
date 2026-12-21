@@ -57,10 +57,11 @@
   ansible.builtin.include_tasks: kubeconfig.yml
 
 - name: Control plane agendável (single node)
-  ansible.builtin.command: >-
-    kubectl --kubeconfig /etc/kubernetes/admin.conf
-    taint nodes {{ ansible_facts.hostname }} node-role.kubernetes.io/control-plane:NoSchedule-
-  register: kubeadm_untaint
-  changed_when: "'untainted' in kubeadm_untaint.stdout"
-  failed_when: kubeadm_untaint.rc != 0 and 'not found' not in kubeadm_untaint.stderr
+  kubernetes.core.k8s_taint:
+    kubeconfig: /etc/kubernetes/admin.conf
+    name: "{{ ansible_facts.hostname }}"
+    state: absent
+    taints:
+      - key: node-role.kubernetes.io/control-plane
+        effect: NoSchedule
   when: kubeadm_schedulable_control_plane | bool

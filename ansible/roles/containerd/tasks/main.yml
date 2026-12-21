@@ -12,15 +12,10 @@
     group: root
     mode: "0755"
 
-- name: Verificar config existente
-  ansible.builtin.stat:
-    path: /etc/containerd/config.toml
-  register: containerd_cfg
-
 - name: Gerar config default
   ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
-  when: not containerd_cfg.stat.exists
-  changed_when: true
+  args:
+    creates: /etc/containerd/config.toml
   notify: Restart containerd
 
 - name: Cgroup driver systemd (igual ao kubelet)
