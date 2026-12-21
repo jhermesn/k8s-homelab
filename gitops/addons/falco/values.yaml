@@ -15,4 +15,4 @@ falcosidekick:
 tty: true
 resources:
   requests: {cpu: 50m, memory: 256Mi}
-  limits: {memory: 512Mi}
+  limits: {memory: 1Gi}

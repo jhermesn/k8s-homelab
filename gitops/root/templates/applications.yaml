@@ -21,6 +21,10 @@ metadata:
     homelab.dev/component: {{ $name }}
 spec:
   project: {{ $project }}
+  {{- with $c.ignoreDifferences }}
+  ignoreDifferences:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   destination:
     server: https://kubernetes.default.svc
     namespace: {{ $c.namespace }}
@@ -76,8 +80,11 @@ spec:
         {{- $tier := ternary "platform" "addons" (or (eq $project "platform") (eq $c.psa "privileged")) }}
         {{- include "root.nsLabels" (dict "psa" $c.psa "tier" $tier) | nindent 8 }}
     {{- end }}
+    {{- /* Unlimited: a resource whose namespace another Application creates in a later wave
+      (an add-on's HTTPRoute) succeeds once that wave runs. Argo CD does not retry a failed
+      automated sync of the same revision otherwise. */}}
     retry:
-      limit: 5
+      limit: -1
       backoff:
         duration: 10s
         factor: 2
