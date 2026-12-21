@@ -2,10 +2,11 @@
 #   plan: pull requests (read-only, state lock, and SSM secret reads)
 #   apply: pushes to main, only from the protected environment
 locals {
-  gh_oidc_host = "token.actions.githubusercontent.com"
-  account_id   = data.aws_caller_identity.current.account_id
-  arn_prefix   = "arn:${data.aws_partition.current.partition}"
-  region       = data.aws_region.current.region
+  gh_oidc_host  = "token.actions.githubusercontent.com"
+  gh_sub_prefix = jsondecode(data.github_rest_api.oidc_sub.body).sub_claim_prefix
+  account_id    = data.aws_caller_identity.current.account_id
+  arn_prefix    = "arn:${data.aws_partition.current.partition}"
+  region        = data.aws_region.current.region
 }
 
 # An AWS account holds one provider per URL: reuse it when another project created it.
@@ -20,10 +21,16 @@ data "aws_iam_openid_connect_provider" "github" {
   url   = "https://${local.gh_oidc_host}"
 }
 
+# The "sub" claim starts with the repository's prefix: "repo:<owner>/<name>", or
+# "repo:<owner>@<id>/<name>@<id>" when the repository uses immutable subjects.
+data "github_rest_api" "oidc_sub" {
+  endpoint = "repos/${var.github_repository}/actions/oidc/customization/sub"
+}
+
 data "aws_iam_policy_document" "gh_trust" {
   for_each = {
-    plan  = "repo:${var.github_repository}:pull_request"
-    apply = "repo:${var.github_repository}:environment:${var.github_environment}"
+    plan  = "${local.gh_sub_prefix}:pull_request"
+    apply = "${local.gh_sub_prefix}:environment:${var.github_environment}"
   }
 
   statement {
