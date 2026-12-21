@@ -98,7 +98,7 @@ KCNA cobre o conjunto. O roteiro de exercícios por certificação está em [doc
 
 - Máquina com Ubuntu LTS limpo (o template reconstrói do zero) e acesso SSH com chave.
 - Conta AWS com **Block Public Access de conta desligado só para policies**: o bucket OIDC precisa de leitura pública dos 2 objetos de discovery. ACLs continuam bloqueadas.
-- Zona DNS na Cloudflare. API token com `Account: Cloudflare Tunnel: Edit`, `Account: Access: Apps and Policies: Edit` e `Zone: DNS: Edit` para o Terraform, e outro token só com `Zone: DNS: Edit` + `Zone: Read` para o cert-manager.
+- Zona DNS na Cloudflare. API token com `Account > Cloudflare Tunnel Edit`, `Account > Access: Apps and Policies Edit` e `Zone > DNS Write` para o Terraform, e outro token só com `Zone > DNS Write` + `Zone > Zone Read` para o cert-manager (nomes conforme [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)).
 - Tailnet com tag para os workers (padrão `tag:k8s-worker`, variável `tailscale_advertise_tags`). Use authkey **efêmera + pré-aprovada** ou OAuth client secret (`tskey-client-*`).
 - Localmente: Terraform ≥ 1.10, Ansible core 2.22 + `boto3`, AWS CLI com SSO.
 - Os logs de `terraform plan` ficam no Actions. Mantenha o repo do site **privado**.

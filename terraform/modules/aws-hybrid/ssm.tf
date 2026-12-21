@@ -5,7 +5,7 @@
 locals {
   manual_secrets = merge(
     {
-      "cert-manager/cloudflare-api-token" = "Token Cloudflare (Zone DNS:Edit + Zone:Read) do DNS-01 do cert-manager"
+      "cert-manager/cloudflare-api-token" = "Token Cloudflare (Zone > DNS Write + Zone > Zone Read) do DNS-01 do cert-manager"
       "grafana-cloud/token"               = "Cloud Access Policy token do Grafana Cloud (k8s-monitoring/OTel)"
       "argocd/site-repo-ssh-key"          = "Chave privada da deploy key read-only do repo do site (Argo CD)"
     },
