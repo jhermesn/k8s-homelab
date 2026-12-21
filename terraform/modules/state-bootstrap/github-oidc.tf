@@ -97,8 +97,10 @@ resource "aws_iam_role_policy" "state_and_secrets" {
   policy   = data.aws_iam_policy_document.state_and_secrets.json
 }
 
-resource "aws_iam_role_policy_attachment" "plan_readonly" {
-  role       = aws_iam_role.gh["plan"].name
+# Both roles refresh every resource and data source in the stacks (KMS aliases, IAM, S3, EC2).
+resource "aws_iam_role_policy_attachment" "readonly" {
+  for_each   = aws_iam_role.gh
+  role       = each.value.name
   policy_arn = "${local.arn_prefix}:iam::aws:policy/ReadOnlyAccess"
 }
 
@@ -112,12 +114,6 @@ data "aws_iam_policy_document" "apply" {
   statement {
     sid       = "Compute"
     actions   = ["ec2:*", "autoscaling:*"]
-    resources = ["*"]
-  }
-
-  statement {
-    sid       = "IAMRead"
-    actions   = ["iam:Get*", "iam:List*"]
     resources = ["*"]
   }
 
