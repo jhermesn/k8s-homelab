@@ -1,182 +1,193 @@
-# k8s-homelab
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="k8s-homelab logo: a server rack with a gear" width="96">
+</p>
 
-Template de homelab Kubernetes **declarativo** para estudo (trilha Golden
-Kubestronaut) e para testar apps próprias com segurança, com custo perto de zero:
+<h1 align="center">k8s-homelab</h1>
 
-- **kubeadm** em Ubuntu LTS, um nó (notebook com 12 GB), sem kube-proxy;
-- **Cilium** (eBPF, Gateway API, Hubble) + **Cloudflare Tunnel** (nenhuma porta aberta no roteador);
-- **Tailscale** liga o control plane a **workers Spot na AWS** que sobem e descem com o cluster-autoscaler;
-- **Argo CD** reconcilia tudo a partir do Git, segredos vêm do **SSM Parameter Store** via **ESO + IRSA**.
+<p align="center">
+  A declarative template for a single-node Kubernetes homelab that borrows cheap cloud capacity when it needs it.
+</p>
 
-Sem scripts mantidos à mão: **Ansible** converge o SO, **Terraform** cria AWS e Cloudflare
-(plan no PR, apply no merge) e o **Argo CD** cuida do resto.
+<p align="center">
+  <a href="https://github.com/jhermesn/k8s-homelab/actions/workflows/validate.yml"><img alt="validate" src="https://github.com/jhermesn/k8s-homelab/actions/workflows/validate.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/jhermesn/k8s-homelab"></a>
+</p>
 
-## Template público + site privado
+<p align="center">
+  <img alt="Kubernetes" src="https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white">
+  <img alt="Cilium" src="https://img.shields.io/badge/Cilium-F8C517?logo=cilium&logoColor=black">
+  <img alt="Argo CD" src="https://img.shields.io/badge/Argo%20CD-EF7B4D?logo=argo&logoColor=white">
+  <img alt="Terraform" src="https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white">
+  <img alt="Ansible" src="https://img.shields.io/badge/Ansible-EE0000?logo=ansible&logoColor=white">
+  <img alt="Cloudflare" src="https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflare&logoColor=white">
+  <img alt="Tailscale" src="https://img.shields.io/badge/Tailscale-242424?logo=tailscale&logoColor=white">
+</p>
 
-| Repo | Conteúdo | Visibilidade |
+## Features
+
+- **kubeadm** on Ubuntu 26.04 LTS, a single node, no kube-proxy.
+- **Cilium** (eBPF, Gateway API, Hubble) behind **Cloudflare Tunnel**: no port open on the router.
+- **Tailscale** connects the control plane to **AWS Spot workers** that cluster-autoscaler adds and removes.
+- **Argo CD** reconciles everything from Git; secrets come from **SSM Parameter Store** through **External Secrets** and **IRSA**.
+- **Ansible** converges the OS, **Terraform** creates the AWS and Cloudflare resources (plan on pull request, apply on merge), and Argo CD handles the rest. No hand-maintained scripts.
+
+## Public template, private site
+
+| Repository | Contents | Visibility |
 |---|---|---|
-| `k8s-homelab` (este) | roles Ansible, módulos Terraform, chart raiz do Argo CD, values dos componentes | público, sem dado pessoal |
-| `homelab-site` (seu) | cópia de [`site-example/`](site-example): `cluster-config.yaml`, stacks Terraform, inventário, suas apps | **privado** |
+| `k8s-homelab` (this one) | Ansible roles, Terraform modules, the Argo CD root chart, component values | public, no personal data |
+| your site | a copy of [`site-example/`](site-example): `cluster-config.yaml`, Terraform stacks, inventory, your apps | **private** |
 
-O site referencia o template por tag (`template.revision` e `?ref=` dos módulos). O Renovate do site
-abre PR quando sai release nova. Ajustes sem fork entram em `overrides/<componente>.yaml`.
+The site pins the template by tag (`template.revision` and the modules' `?ref=`). The site's Renovate opens a pull request when a new release comes out. Per-component tweaks go in `overrides/<component>.yaml` without forking.
 
-## Arquitetura
+## Architecture
 
 ```mermaid
 flowchart LR
-  user((Você)) -->|HTTPS| cf[Cloudflare<br/>DNS + Access]
-  cf -->|Tunnel de saída| cfd
+  user((User)) -->|HTTPS| cf[Cloudflare<br/>DNS + Access]
+  cf -->|Outbound tunnel| cfd
 
-  subgraph home[Notebook · Ubuntu · kubeadm]
+  subgraph home[Node · Ubuntu · kubeadm]
     cfd[cloudflared<br/>hostNetwork] -->|127.0.0.1:8080| gw[Cilium Gateway<br/>Envoy hostNetwork]
-    gw --> apps[apps/* do site<br/>PSA restricted + Kyverno]
+    gw --> apps[site apps/*<br/>PSA restricted + Kyverno]
     gw --> uis[Argo CD · Hubble · Prometheus]
     argo[Argo CD] -.->|Git| gh[(GitHub<br/>template + site)]
     eso[External Secrets] -->|IRSA| ssm
-    cron[CronJob etcd-backup] -->|IRSA| s3b
+    cron[etcd-backup CronJob] -->|IRSA| s3b
     ca[cluster-autoscaler] -->|IRSA| asg
   end
 
   subgraph aws[AWS]
     ssm[(SSM Parameter Store<br/>SecureString + CMK)]
     s3o[(S3 OIDC discovery)]
-    s3b[(S3 backups etcd)]
-    asg[ASG Spot<br/>price-capacity-optimized] --> w[worker Spot]
+    s3b[(S3 etcd backups)]
+    asg[Spot ASG<br/>price-capacity-optimized] --> w[Spot worker]
   end
 
   w <-->|Tailscale + VXLAN| home
-  sts[AWS STS] -.->|valida JWT| s3o
+  sts[AWS STS] -.->|validates JWT| s3o
 ```
 
-**IRSA fora do EKS.** O kube-apiserver emite tokens de ServiceAccount com o issuer apontando para
-um bucket S3 público. Esse bucket só contém `openid-configuration` + JWKS. Cada componente assume
-a própria role IAM com `AssumeRoleWithWebIdentity`. Nenhuma credencial AWS fica no cluster nem no host.
+**IRSA outside EKS.** The kube-apiserver issues ServiceAccount tokens whose issuer points to a public S3 bucket that holds only `openid-configuration` and the JWKS. Each component assumes its own IAM role with `AssumeRoleWithWebIdentity`. No AWS credential is stored in the cluster or on the host.
 
-## Estrutura
+## Repository layout
 
 ```text
-ansible/            roles idempotentes do control plane (hardening, kubeadm, CKS) + bootstrap do GitOps
+ansible/            idempotent roles for the control plane (hardening, kubeadm) and the GitOps bootstrap
 terraform/modules/  state-bootstrap · aws-hybrid (IRSA, backups, Spot) · cloudflare-tunnel
-gitops/root/        chart app-of-apps: 1 Application por componente, ligado pelo cluster-config.yaml
-gitops/platform/    values e charts locais (config/) dos componentes de plataforma
-gitops/labs/        labs opcionais (Falco, Istio Ambient, Backstage, demo de CiliumNetworkPolicy)
-site-example/       esqueleto do repo privado do site
-docs/               segredos, runbooks (restore do etcd, upgrade) e roteiro de labs
+gitops/root/        app-of-apps chart: one Application per component, toggled from cluster-config.yaml
+gitops/platform/    values and local charts (config/) for the platform components
+gitops/addons/      optional add-ons (Falco, Istio Ambient, Backstage)
+site-example/       skeleton of the private site repository
+docs/               product, tech and structure notes, secrets, runbooks (etcd restore, upgrade)
 ```
 
-## Componentes e certificações
+## Components
 
-Wave = ordem de sync do Argo CD. Labs ficam desligados por padrão para caber em 12 GB.
+Wave is the Argo CD sync order. Add-ons are off by default.
 
-| Componente | Padrão | Wave | Certificações |
-|---|---|---|---|
-| kubeadm, static pods, etcd, PKI, upgrade | sempre | – | CKA, LFCS |
-| Audit log, EncryptionConfiguration, PSA (AdmissionConfiguration), kubelet hardening | sempre | – | CKS, KCSA |
-| Gateway API CRDs + Cilium (KPR, Gateway, Hubble) | on | -5/-4 | CKA, CCA, CKS |
-| Argo CD (app-of-apps, AppProjects, sync waves) | on | -4 | CAPA, CGOA |
-| External Secrets (SSM, IRSA) | on | -3 | CKS, CNPA |
-| cert-manager (DNS-01 Cloudflare) | on | -2 | CKA, CKAD |
-| local-path-provisioner (StorageClass padrão) | on | -2 | CKA |
-| Kyverno + ValidatingPolicies (`:latest`, requests/limits, privileged) | on | -2/-1 | KCA, CKS |
-| cloudflared | on | 0 | – |
-| etcd-backup (CronJob, IRSA) | on | 0 | CKA |
-| cluster-autoscaler + Node Termination Handler (Spot) | se `spotWorkers` | 0 | CKA, CNPA |
-| Trivy Operator | on | 0 | CKS |
-| kube-prometheus-stack (sem Grafana, retenção 2d) | on | 0 | PCA |
-| Grafana Cloud k8s-monitoring | se `grafanaCloud` | 0 | PCA, OTCA |
-| OpenTelemetry Collector (OTLP → Prometheus/Grafana Cloud) | on | 1 | OTCA |
-| Argo Rollouts (canary em `apps/hello`) | on | 0 | CAPA, CKAD |
-| Falco (modern eBPF) | lab | 0 | CKS |
-| Istio Ambient (base, istiod, CNI, ztunnel) | lab | -1/0/1 | ICA |
-| Backstage (sqlite em memória) | lab | 1 | CBA, CNPA |
-| Demo CiliumNetworkPolicy L3/L4/L7 + DNS | lab | 1 | CCA, CKS |
+| Component | Default | Wave |
+|---|---|---|
+| kubeadm, static pods, etcd, PKI | always | – |
+| Audit log, EncryptionConfiguration, PSA (AdmissionConfiguration), kubelet hardening | always | – |
+| Gateway API CRDs + Cilium (kube-proxy replacement, Gateway, Hubble) | on | -5/-4 |
+| Argo CD (app-of-apps, AppProjects, sync waves) | on | -4 |
+| External Secrets (SSM, IRSA) | on | -3 |
+| cert-manager (Cloudflare DNS-01) | on | -2 |
+| local-path-provisioner (default StorageClass) | on | -2 |
+| Kyverno + ValidatingPolicies (`:latest`, requests/limits, privileged) | on | -2/-1 |
+| cloudflared | on | 0 |
+| etcd-backup (CronJob, IRSA) | on | 0 |
+| cluster-autoscaler + Node Termination Handler (Spot) | if `spotWorkers` | 0 |
+| Trivy Operator | on | 0 |
+| kube-prometheus-stack (no Grafana, 2-day retention) | on | 0 |
+| Grafana Cloud k8s-monitoring | if `grafanaCloud` | 0 |
+| OpenTelemetry Collector (OTLP to Prometheus or Grafana Cloud) | on | 1 |
+| Argo Rollouts (canary in `apps/hello`) | on | 0 |
+| Falco (modern eBPF) | add-on | 0 |
+| Istio Ambient (base, istiod, CNI, ztunnel) | add-on | -1/0/1 |
+| Backstage (in-memory SQLite) | add-on | 1 |
 
-KCNA cobre o conjunto. O roteiro de exercícios por certificação está em [docs/kubestronaut-labs.md](docs/kubestronaut-labs.md).
+## Requirements
 
-## Pré-requisitos
-
-- Máquina com Ubuntu 26.04 LTS ou mais novo, limpa (o template reconstrói do zero) e acesso SSH com chave.
-- Conta AWS com **Block Public Access de conta desligado só para policies**: o bucket OIDC precisa de leitura pública dos 2 objetos de discovery. ACLs continuam bloqueadas.
-- Zona DNS na Cloudflare. API token com `Account > Cloudflare Tunnel Edit`, `Account > Access: Apps and Policies Edit` e `Zone > DNS Write` para o Terraform, e outro token só com `Zone > DNS Write` + `Zone > Zone Read` para o cert-manager (nomes conforme [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)).
-- Tailnet com tag para os workers (padrão `tag:k8s-worker`, variável `tailscale_advertise_tags`). Use authkey **efêmera + pré-aprovada** ou OAuth client secret (`tskey-client-*`).
-- Localmente: [mise](https://mise.jdx.dev) e AWS CLI com SSO. `mise install` instala Terraform, Ansible (com `boto3`), `kustomize` (o bootstrap renderiza os CRDs no controller) e os linters nas versões do CI; `mise run validate` roda os mesmos checks do PR.
-- Os logs de `terraform plan` ficam no Actions. Mantenha o repo do site **privado**.
+- A clean machine with Ubuntu 26.04 LTS or newer (the template rebuilds it from scratch) and SSH key access.
+- An AWS account with **account-level Block Public Access turned off for policies only**: the OIDC bucket needs public read on its two discovery objects. ACLs stay blocked.
+- A DNS zone on Cloudflare. One API token with `Account > Cloudflare Tunnel Edit`, `Account > Access: Apps and Policies Edit` and `Zone > DNS Write` for Terraform, and another with only `Zone > DNS Write` and `Zone > Zone Read` for cert-manager (names as in [API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)).
+- A tailnet with a tag for the workers (default `tag:k8s-worker`, variable `tailscale_advertise_tags`). Use an **ephemeral, pre-approved** auth key or an OAuth client secret (`tskey-client-*`).
+- On your machine: [mise](https://mise.jdx.dev) and the AWS CLI with SSO. `mise install` installs Terraform, Ansible (with `boto3`), `kustomize` (the bootstrap renders the CRDs on the controller) and the linters at the versions CI uses.
+- `terraform plan` logs end up in GitHub Actions, so keep the site repository **private**.
 
 ## Bootstrap
 
-1. **Crie o site.** Copie o conteúdo de `site-example/` para um repo privado novo e troque `<OWNER>`, `<ACCOUNT_ID>`, `<REGION>`, `<UNIQUE_PREFIX>` e os demais placeholders do `cluster-config.yaml`.
-2. **State e OIDC do GitHub**, uma única vez, com credenciais de admin:
+1. **Create the site.** Copy `site-example/` into a new private repository and replace `<OWNER>`, `<ACCOUNT_ID>`, `<REGION>`, `<UNIQUE_PREFIX>` and the other placeholders in `cluster-config.yaml`.
+2. **State and GitHub OIDC**, once, with admin credentials:
    ```sh
    cd terraform/bootstrap && terraform init && terraform apply
    ```
-   Guarde o `terraform.tfstate` local fora do Git.
-3. **GitHub do site**:
-   - variáveis `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY` e `TF_STATE_BUCKET`, com os valores dos outputs do passo 2;
-   - environment `production` com aprovação obrigatória.
-4. **Token da Cloudflare do Terraform** no SSM (ver [docs/secrets.md](docs/secrets.md)). Depois, abra um PR (o workflow faz o plan) e faça o merge (o workflow faz o apply de `aws` e `cloudflare`).
-5. **Segredos manuais** no SSM: [docs/secrets.md](docs/secrets.md).
-6. **Control plane**:
+   Keep the local `terraform.tfstate` out of Git.
+3. **Site repository settings on GitHub:**
+   - variables `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY` and `TF_STATE_BUCKET`, from the outputs of step 2;
+   - a `production` environment with required reviewers.
+4. **Cloudflare token for Terraform** in SSM (see [docs/secrets.md](docs/secrets.md)). Then open a pull request (the workflow runs the plan) and merge it (the workflow applies `aws` and `cloudflare`).
+5. **Manual secrets** in SSM: [docs/secrets.md](docs/secrets.md).
+6. **Control plane**, from a checkout of the template:
    ```sh
-   cd ansible   # do template
+   mise install
+   cd ansible
    ansible-galaxy collection install -r requirements.yml -p .collections
    ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml
-   # 1º run: instala o Tailscale e para pedindo login -> no host: sudo tailscale up; rode de novo
+   # The first run installs Tailscale and stops for login: run `sudo tailscale up` on the host, then run it again.
    ansible-playbook -i <site>/ansible/inventory.yml playbooks/bootstrap-gitops.yml
    ```
-   O bootstrap instala só o Cilium, o Argo CD e a Application raiz. A partir daí o Argo CD assume
-   (inclusive a si mesmo e ao Cilium).
-7. **Acesse** `https://argocd.<domínio>`, protegido pelo Cloudflare Access. A senha inicial está em
+   The bootstrap installs only Cilium, Argo CD and the root Application. From then on Argo CD takes over, including itself and Cilium.
+7. **Open** `https://argocd.<domain>`, behind Cloudflare Access. The initial password is in
    `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
 
-### Apps próprias
+### Your own apps
 
-Cada diretório em `<site>/apps/<nome>/` vira um Application no namespace `<nome>`, com PSA
-`restricted` e as políticas do Kyverno. Use [`site-example/apps/hello`](site-example/apps/hello)
-como base (Rollout canary + HTTPRoute + CiliumNetworkPolicy) e publique o hostname em
-`cloudflare.hostnames`.
+Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<name>`, with `restricted` PSA and the Kyverno policies. Start from [`site-example/apps/hello`](site-example/apps/hello) (canary Rollout, HTTPRoute, CiliumNetworkPolicy) and publish the hostname in `cloudflare.hostnames`.
 
-### Ligar ou desligar componentes
+### Turning components on or off
 
-Edite `components.<nome>.enabled` no `cluster-config.yaml`. Desligar remove o Application e os
-recursos dele, o que libera RAM. Os nomes e defaults estão em [gitops/root/values.yaml](gitops/root/values.yaml).
+Set `components.<name>.enabled` in `cluster-config.yaml`. Turning one off removes its Application and resources. Names and defaults are in [gitops/root/values.yaml](gitops/root/values.yaml).
 
-## Operação
+## Operations
 
-| Tarefa | Onde |
+| Task | Where |
 |---|---|
-| Atualizar versões | PRs do Renovate (charts, imagens, actions, binários) |
-| Upgrade de Kubernetes (lab CKA) | [docs/runbooks/upgrade.md](docs/runbooks/upgrade.md) |
-| Backup/restore do etcd e reconstrução do nó | [docs/runbooks/etcd-restore.md](docs/runbooks/etcd-restore.md) |
-| Segredos e rotação | [docs/secrets.md](docs/secrets.md) |
-| Audit log | `/var/log/kubernetes/audit/audit.log` no nó (policy em `ansible/roles/kubeadm/templates/audit-policy.yaml.j2`) |
+| Version updates | Renovate pull requests (charts, images, actions, binaries) |
+| Kubernetes upgrade | [docs/runbooks/upgrade.md](docs/runbooks/upgrade.md) |
+| etcd backup and restore, node rebuild | [docs/runbooks/etcd-restore.md](docs/runbooks/etcd-restore.md) |
+| Secrets and rotation | [docs/secrets.md](docs/secrets.md) |
+| Audit log | `/var/log/kubernetes/audit/audit.log` on the node (policy in `ansible/roles/kubeadm/templates/audit-policy.yaml.j2`) |
 
-## Custo
+## Cost
 
-Sem control plane pago: o EKS cobra US$ 0,10/h, cerca de **US$ 73/mês**, só pelo control plane.
+There is no paid control plane: EKS charges USD 0.10/h, about **USD 73/month**, for the control plane alone.
 
 ```text
-US$/mês ≈ 1,00                         # CMK (KMS)
-        + 0,023 × GB_backup            # S3 Standard (snapshots × retenção)
-        + 0,03 × max(0, req_KMS − 20.000) / 10.000
-        + H × (P_spot + 0,0022 + 0,005) # H = horas de worker Spot no mês
-                                        # 0,0022 = 20 GiB gp3 por hora; 0,005 = IPv4 público por hora
+USD/month ≈ 1.00                          # CMK (KMS)
+          + 0.023 × GB_backup             # S3 Standard (snapshots × retention)
+          + 0.03 × max(0, KMS_requests − 20,000) / 10,000
+          + H × (P_spot + 0.0022 + 0.005)  # H = Spot worker hours per month
+                                           # 0.0022 = 20 GiB gp3 per hour; 0.005 = public IPv4 per hour
 ```
 
-SSM Parameter Store Standard, Cloudflare (Tunnel, DNS, Access até 50 usuários) e Tailscale pessoal
-são gratuitos. A tabela usa P_spot = US$ 0,007/h (t3.small Spot, valor ilustrativo) e 1 GB de backup.
-Confira o preço atual com `aws ec2 describe-spot-price-history`.
+SSM Parameter Store Standard, Cloudflare (Tunnel, DNS, Access up to 50 users) and the Tailscale Personal plan are free. The table uses P_spot = USD 0.007/h (t3.small Spot, illustrative) and 1 GB of backups. Check the current price with `aws ec2 describe-spot-price-history`.
 
-| Horas Spot/mês | Spot | EBS + IPv4 | Fixo | Total aprox. |
+| Spot hours/month | Spot | EBS + IPv4 | Fixed | Approx. total |
 |---|---|---|---|---|
-| 0 | 0,00 | 0,00 | 1,02 | **US$ 1,02** |
-| 50 | 0,35 | 0,36 | 1,02 | **US$ 1,73** |
-| 200 | 1,40 | 1,44 | 1,02 | **US$ 3,86** |
-| 730 (1 nó 24/7) | 5,11 | 5,26 | 1,02 | **US$ 11,39** |
+| 0 | 0.00 | 0.00 | 1.02 | **USD 1.02** |
+| 50 | 0.35 | 0.36 | 1.02 | **USD 1.73** |
+| 200 | 1.40 | 1.44 | 1.02 | **USD 3.86** |
+| 730 (one node 24/7) | 5.11 | 5.26 | 1.02 | **USD 11.39** |
 
-Os preços são de lista da us-east-1. O free tier de requisições KMS pode não valer para contas
-novas; com poucos milhares de chamadas por mês o impacto fica em centavos.
+Prices are us-east-1 list prices. The KMS request free tier may not apply to new accounts; at a few thousand calls a month the impact is a few cents.
 
-## Licença
+## Contributing
 
-[MIT](LICENSE)
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Run `mise run validate` before opening a pull request; CI runs the same checks. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). The logo is the `server-cog` icon from [Lucide](https://lucide.dev), under the [ISC license](docs/assets/LICENSE-lucide.txt).
