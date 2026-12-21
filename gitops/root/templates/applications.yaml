@@ -2,7 +2,7 @@
 {{- if eq (include "root.active" (dict "root" $.Values "c" $c)) "true" }}
 {{- $project := $c.project | default "platform" }}
 {{- $base := printf "gitops/platform/%s" $c.dir }}
-{{- if eq $project "labs" }}{{ $base = printf "gitops/labs/%s" $c.dir }}{{ end }}
+{{- if eq $project "addons" }}{{ $base = printf "gitops/addons/%s" $c.dir }}{{ end }}
 {{- $siteValues := include "root.values" (dict "name" $name "root" $) }}
 ---
 apiVersion: argoproj.io/v1alpha1
@@ -73,7 +73,7 @@ spec:
     managedNamespaceMetadata:
       labels:
         {{- /* tier=platform: fora das políticas Kyverno (infra confiável/privilegiada). Labs restritos ficam sujeitos a elas. */}}
-        {{- $tier := ternary "platform" "labs" (or (eq $project "platform") (eq $c.psa "privileged")) }}
+        {{- $tier := ternary "platform" "addons" (or (eq $project "platform") (eq $c.psa "privileged")) }}
         {{- include "root.nsLabels" (dict "psa" $c.psa "tier" $tier) | nindent 8 }}
     {{- end }}
     retry:

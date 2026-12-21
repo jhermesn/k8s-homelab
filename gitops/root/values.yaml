@@ -32,7 +32,7 @@ grafanaCloud:
 #   manifests    -> aplica gitops/platform/<dir>/manifests (kustomize ou YAML puro)
 #   config       -> chart local gitops/platform/<dir>/config com valores do site
 #   psa          -> nível Pod Security do namespace (privileged | baseline | restricted)
-#   project      -> AppProject (platform | labs)
+#   project      -> AppProject (platform | addons)
 #   requires     -> só renderiza se a chave do site for true (ex.: grafanaCloud.enabled)
 #   protect      -> sem finalizer de cascata (desligar não apaga CNI/Argo por engano)
 components:
@@ -238,7 +238,7 @@ components:
   falco:
     enabled: false
     wave: 0
-    project: labs
+    project: addons
     dir: falco
     namespace: falco
     psa: privileged
@@ -251,7 +251,7 @@ components:
   istioBase:
     enabled: false
     wave: -1
-    project: labs
+    project: addons
     dir: istio-base
     namespace: istio-system
     psa: privileged
@@ -264,7 +264,7 @@ components:
   istiod:
     enabled: false
     wave: 0
-    project: labs
+    project: addons
     dir: istiod
     namespace: istio-system
     psa: privileged
@@ -277,7 +277,7 @@ components:
   istioCni:
     enabled: false
     wave: 0
-    project: labs
+    project: addons
     dir: istio-cni
     namespace: istio-system
     psa: privileged
@@ -290,7 +290,7 @@ components:
   ztunnel:
     enabled: false
     wave: 1
-    project: labs
+    project: addons
     dir: ztunnel
     namespace: istio-system
     psa: privileged
@@ -303,7 +303,7 @@ components:
   backstage:
     enabled: false
     wave: 1
-    project: labs
+    project: addons
     dir: backstage
     namespace: backstage
     psa: restricted
@@ -312,15 +312,6 @@ components:
       name: backstage
       # renovate: datasource=helm depName=backstage registryUrl=https://backstage.github.io/charts
       version: 2.13.0
-
-  netpolDemo:
-    enabled: false
-    wave: 1
-    project: labs
-    dir: netpol-demo
-    namespace: netpol-demo
-    psa: restricted
-    manifests: true
 
 # Apps do site: ApplicationSet sobre <site>/apps/* (um diretório = um app/namespace).
 apps:

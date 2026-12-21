@@ -20,14 +20,14 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: labs
+  name: addons
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
   description: Labs de certificação opcionais (desligados por padrão)
   sourceRepos:
-    {{- include "root.sourceRepos" (dict "root" .Values "project" "labs") | nindent 4 }}
+    {{- include "root.sourceRepos" (dict "root" .Values "project" "addons") | nindent 4 }}
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"
