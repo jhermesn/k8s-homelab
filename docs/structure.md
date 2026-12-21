@@ -8,6 +8,7 @@ gitops/addons/<name>/    optional components, off by default
 terraform/modules/       reusable modules consumed by the site's Terraform stacks
 site-template/           Copier template of the private site repository (questions in copier.yml)
 mise-tasks/validate/     validation tasks shared by CI and contributors
+mise-tasks/preview/      renders the Applications that the diff preview compares
 docs/                    product, tech and structure notes, secrets and runbooks
 ```
 

@@ -1,0 +1,70 @@
+# Renders every Application of the base branch and of the pull request in an
+# ephemeral Argo CD (kind) and posts the manifest diff on the pull request.
+# Tools: mise.preview.toml (checksums in mise.preview.lock).
+name: diff-preview
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diff-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # argocd-diff-preview reads the two checkouts from these folder names.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target-branch
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref }}
+          path: base-branch
+          persist-credentials: false
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          mise_env: preview
+          working_directory: target-branch
+
+      - name: Render the Applications of both branches
+        working-directory: target-branch
+        run: |
+          mise run preview:render . "$GITHUB_REPOSITORY"
+          mise run preview:render ../base-branch "$GITHUB_REPOSITORY"
+
+      - name: Diff the rendered manifests
+        env:
+          TARGET_BRANCH: refs/pull/${{ github.event.number }}/merge
+        run: >-
+          argocd-diff-preview
+          --repo "$GITHUB_REPOSITORY"
+          --base-branch "$GITHUB_BASE_REF"
+          --target-branch "$TARGET_BRANCH"
+          --file-regex '^\.argocd-preview/'
+          --argocd-config-dir target-branch/gitops/platform/argocd
+          --argocd-chart-version "$(yq '.components.argocd.chart.version' target-branch/gitops/root/values.yaml)"
+
+      - run: cat output/diff.md >>"$GITHUB_STEP_SUMMARY"
+
+      # Pull requests from forks get a read-only token: the diff stays in the job summary.
+      - name: Comment the diff on the pull request
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file output/diff.md --edit-last ||
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file output/diff.md

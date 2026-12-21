@@ -209,7 +209,7 @@ Prices are us-east-1 list prices. The KMS request free tier may not apply to new
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Run `mise run validate` before opening a pull request; CI runs the same checks. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Run `mise run validate` before opening a pull request; CI runs the same checks and comments the Argo CD manifest diff on the pull request ([argocd-diff-preview](https://github.com/dag-andersen/argocd-diff-preview)). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
