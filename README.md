@@ -142,7 +142,7 @@ Wave is the Argo CD sync order. Add-ons are off by default.
    ```sh
    cd terraform/bootstrap && terraform init && terraform apply
    ```
-   Keep the local `terraform.tfstate` out of Git.
+   Keep the local `terraform.tfstate` out of Git. An AWS account holds one GitHub Actions OIDC provider; if another project already created it, answer `aws_github_oidc_exists: true` in Copier and the stack reuses it.
 3. **Site repository settings on GitHub:**
    - variables `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY` and `TF_STATE_BUCKET`, from the outputs of step 2;
    - a `production` environment with required reviewers.

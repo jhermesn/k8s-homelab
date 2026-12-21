@@ -13,6 +13,12 @@ variable "github_repository" {
   type        = string
 }
 
+variable "create_github_oidc_provider" {
+  description = "Create the GitHub Actions OIDC provider; set false when the AWS account already has one"
+  type        = bool
+  default     = true
+}
+
 variable "github_environment" {
   description = "GitHub environment required for apply (protection and manual approval)"
   type        = string
