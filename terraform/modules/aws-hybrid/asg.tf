@@ -42,7 +42,9 @@ resource "aws_launch_template" "spot_worker" {
     k8s_version              = var.kubernetes_version
     region                   = local.region
     tailscale_authkey_param  = aws_ssm_parameter.manual["spot-worker/tailscale-authkey"].name
-    join_command_param       = aws_ssm_parameter.manual["spot-worker/kubeadm-join-command"].name
+    join_token_param         = "${var.ssm_prefix}/spot-worker/kubeadm-token"
+    ca_cert_hash_param       = "${var.ssm_prefix}/spot-worker/kubeadm-ca-cert-hash"
+    api_endpoint             = var.api_endpoint
     tailscale_advertise_tags = var.tailscale_advertise_tags
     dual_stack               = var.dual_stack
   }))

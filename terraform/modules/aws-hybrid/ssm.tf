@@ -11,8 +11,8 @@ locals {
     },
     var.spot_workers.enabled ? {
       "spot-worker/tailscale-authkey" = "Authkey Tailscale (efêmera, pré-aprovada, com tag) ou OAuth client secret"
-      # Publicado pelo timer join-token-publisher no control plane.
-      "spot-worker/kubeadm-join-command" = "kubeadm join atual (rotacionado automaticamente)"
+      # spot-worker/kubeadm-token: criado pelo PushSecret do ESO (não pode pré-existir).
+      # spot-worker/kubeadm-ca-cert-hash: publicado pelo Ansible (role kubeadm).
     } : {}
   )
 }

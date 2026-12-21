@@ -76,10 +76,8 @@ cat > /etc/default/kubelet <<KUBELET
 KUBELET_EXTRA_ARGS="--node-ip=$${NODE_IP} --provider-id=aws:///$${AZ}/$${INSTANCE_ID} --node-labels=node.kubernetes.io/lifecycle=spot"
 KUBELET
 
-# --- join (sem eval: só executa se for de fato um `kubeadm join`)
-read -r -a JOIN <<< "$(ssm "${join_command_param}")"
-if [ "$${JOIN[0]:-}" != "kubeadm" ] || [ "$${JOIN[1]:-}" != "join" ]; then
-  echo "join command inválido no SSM" >&2
-  exit 1
-fi
-"$${JOIN[@]}"
+# --- join: token rotacionado pelo ESO (PushSecret) + hash da CA (Ansible).
+# Discovery validada pelo hash: sem ele o worker aceitaria um API server falso.
+kubeadm join "${api_endpoint}:6443" \
+  --token "$(ssm "${join_token_param}")" \
+  --discovery-token-ca-cert-hash "$(ssm "${ca_cert_hash_param}")"

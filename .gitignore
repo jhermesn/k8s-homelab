@@ -6,7 +6,6 @@ kubeconfig
 kubeconfig.yaml
 .env
 .env.*
-!.env.example
 *.tfstate
 *.tfstate.backup
 .terraform/
@@ -14,3 +13,7 @@ kubeconfig.yaml
 !*.tfvars.example
 terraform/backend.hcl
 .collections/
+
+# lock files só nos root modules do site (módulos não pinam provider)
+terraform/modules/**/.terraform.lock.hcl
+.cache/

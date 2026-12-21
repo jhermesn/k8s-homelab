@@ -39,6 +39,7 @@ module "aws" {
   cluster_name               = local.cfg.cluster.name
   kubernetes_version         = local.cfg.cluster.kubernetesVersion
   dual_stack                 = local.cfg.cluster.dualStack
+  api_endpoint               = local.cfg.cluster.apiEndpoint
   ssm_prefix                 = local.cfg.aws.ssmPrefix
   kms_key_arn                = data.aws_kms_alias.cluster.target_key_arn
   oidc_bucket_name           = local.cfg.aws.oidcBucket

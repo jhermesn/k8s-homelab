@@ -20,5 +20,5 @@ output "autoscaling_group_name" {
 
 output "manual_secret_parameters" {
   description = "Parâmetros SSM a preencher com aws ssm put-parameter --overwrite"
-  value       = [for p in aws_ssm_parameter.manual : p.name if !endswith(p.name, "kubeadm-join-command")]
+  value       = [for p in aws_ssm_parameter.manual : p.name]
 }
