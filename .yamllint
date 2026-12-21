@@ -4,6 +4,7 @@ ignore: |
   ansible/.ansible/
   .venv/
   .site-render/
+  .argocd-preview/
   .cache/
   **/templates/**
   gitops/root/templates/
