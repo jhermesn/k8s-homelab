@@ -1,8 +1,8 @@
-# Backup declarativo do etcd (substitui script + timer systemd no host).
-# - snapshot: etcdctl da própria imagem oficial do etcd (distroless, sem shell)
-# - upload: aws-cli com IRSA nativo (token projetado, audience sts.amazonaws.com)
-# A role só tem s3:PutObject em etcd/*: um nó comprometido não lê nem apaga
-# backups (bucket versionado, SSE-KMS com a CMK). Restore: docs/runbooks/etcd-restore.md
+# Declarative etcd backup (replaces a host script and systemd timer).
+# - Snapshot: etcdctl from the official etcd image (distroless, no shell)
+# - Upload: aws-cli with native IRSA (projected token, audience sts.amazonaws.com)
+# The role can only s3:PutObject to etcd/*, so a compromised node cannot read
+# or delete backups (versioned bucket, SSE-KMS with the CMK). Restore: docs/runbooks/etcd-restore.md
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -32,7 +32,7 @@ spec:
           serviceAccountName: etcd-backup
           automountServiceAccountToken: false
           restartPolicy: OnFailure
-          # etcd escuta em 127.0.0.1:2379 no control plane.
+          # etcd listens on 127.0.0.1:2379 on the control plane.
           hostNetwork: true
           nodeSelector:
             node-role.kubernetes.io/control-plane: ""
@@ -41,7 +41,7 @@ spec:
               operator: Exists
               effect: NoSchedule
           securityContext:
-            # Chaves da PKI são root:root 0600 no host.
+            # PKI keys are root:root 0600 on the host.
             runAsUser: 0
             seccompProfile: {type: RuntimeDefault}
           initContainers:
@@ -74,9 +74,9 @@ spec:
                 - |
                   dst="s3://${BUCKET}/etcd/${NODE_NAME}/$(date -u +%Y%m%dT%H%M%SZ)"
                   aws s3 cp --only-show-errors /backup/etcd.db "${dst}/etcd.db"
-                  # CA + chaves de SA: sem elas o snapshot não reconstrói o cluster.
+                  # Include the CA and service account keys to make the snapshot restorable.
                   aws s3 cp --only-show-errors --recursive /etc/kubernetes/pki "${dst}/pki/"
-                  echo "backup em ${dst}"
+                  echo "backup at ${dst}"
               env:
                 - {name: BUCKET, value: {{ .Values.aws.etcdBackupBucket | quote }}}
                 - name: NODE_NAME

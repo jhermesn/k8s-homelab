@@ -1,7 +1,7 @@
 #!/bin/bash
-# Bootstrap do worker Spot: mesmo baseline do role Ansible (kernel, containerd,
-# kubeadm pinado), entra na tailnet e no cluster. Sem segredos aqui: tudo vem
-# do SSM via instance profile.
+# Spot worker bootstrap: matches the Ansible role baseline (kernel, containerd,
+# pinned kubeadm), then joins the tailnet and cluster. Secrets are read from
+# SSM through the instance profile.
 set -euo pipefail
 exec > >(tee -a /var/log/k8s-bootstrap.log) 2>&1
 
@@ -54,14 +54,15 @@ snap install aws-cli --classic
 
 ssm() { /snap/bin/aws ssm get-parameter --region "${region}" --name "$1" --with-decryption --query Parameter.Value --output text; }
 
-# --- identidade da instância (IMDSv2)
+# --- instance identity (IMDSv2)
 IMDS_TOKEN="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')"
 imds() { curl -fsS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/$1"; }
 INSTANCE_ID="$(imds instance-id)"
 AZ="$(imds placement/availability-zone)"
 
-# --- tailnet. Use authkey efêmera+pré-aprovada (some da tailnet quando o nó morre)
-# ou OAuth client secret (não expira); ambos exigem tag.
+# --- tailnet. Use an ephemeral, pre-approved auth key (the node is removed from
+# the tailnet when it terminates) or an OAuth client secret (does not expire).
+# Both require a tag.
 AUTHKEY="$(ssm "${tailscale_authkey_param}")"
 case "$AUTHKEY" in
   tskey-client-*) AUTHKEY="$${AUTHKEY}?ephemeral=true&preauthorized=true" ;;
@@ -73,15 +74,15 @@ NODE_IP="$(tailscale ip -4)"
 NODE_IP="$${NODE_IP},$(tailscale ip -6)"
 %{ endif ~}
 
-# node-ip na tailnet (VXLAN do Cilium até o control plane) e providerID:
-# sem providerID o cluster-autoscaler não casa o Node com a instância do ASG
-# e a termina como "unregistered" depois de ~15 min.
+# Set node-ip to the tailnet address (Cilium VXLAN to the control plane) and set providerID:
+# without providerID, cluster-autoscaler cannot match the Node to its ASG instance
+# and terminates it as "unregistered" after about 15 minutes.
 cat > /etc/default/kubelet <<KUBELET
 KUBELET_EXTRA_ARGS="--node-ip=$${NODE_IP} --provider-id=aws:///$${AZ}/$${INSTANCE_ID} --node-labels=node.kubernetes.io/lifecycle=spot"
 KUBELET
 
-# --- join: token rotacionado pelo ESO (PushSecret) + hash da CA (Ansible).
-# Discovery validada pelo hash: sem ele o worker aceitaria um API server falso.
+# --- join: token rotated by ESO (PushSecret) and CA hash (Ansible).
+# The hash validates discovery and prevents the worker from trusting a fake API server.
 kubeadm join "${api_endpoint}:6443" \
   --token "$(ssm "${join_token_param}")" \
   --discovery-token-ca-cert-hash "$(ssm "${ca_cert_hash_param}")"

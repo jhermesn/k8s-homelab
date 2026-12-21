@@ -1,6 +1,6 @@
-# Métricas do cluster/host, eventos e logs de pods -> Grafana Cloud.
-# Traces/OTLP de apps: opentelemetry-collector (gateway OTLP único).
-# Site injeta: cluster.name, destinations (URLs/usuários) e remoteConfig.
+# Cluster and host metrics, events, and pod logs go to Grafana Cloud.
+# App traces and OTLP use opentelemetry-collector, the cluster OTLP gateway.
+# The site sets cluster.name, destinations (URLs and usernames), and remoteConfig.
 clusterMetrics:
   enabled: true
   collector: alloy-metrics
@@ -20,8 +20,8 @@ podLogsViaLoki:
 applicationObservability:
   enabled: false
 autoInstrumentation:
-  # Desativado: o eBPF do Beyla/OBI (uprobe) causou kernel oops no 7.0.0-38-generic;
-  # com panic_on_oops=1 (kubelet) o nó entra em panic.
+  # Disabled because Beyla/OBI eBPF uprobes caused a kernel oops on 7.0.0-38-generic;
+  # with panic_on_oops=1, the node panics.
   enabled: false
 profiling:
   enabled: false

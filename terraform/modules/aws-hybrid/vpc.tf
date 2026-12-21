@@ -6,9 +6,9 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
-# checkov:skip=CKV2_AWS_11: flow logs custariam mais (Logs/S3 + storage) do
-# que o próprio worker que protegem, SG já nega toda entrada, nada a
-# investigar numa única instância Spot sem ingress.
+# checkov:skip=CKV2_AWS_11: Flow logs (CloudWatch/S3 plus storage) would cost more
+# than the worker they protect. The security group denies all ingress, leaving
+# nothing to investigate on a single Spot instance with no ingress.
 resource "aws_vpc" "this" {
   count                = local.workers
   cidr_block           = "10.60.0.0/16"
@@ -20,8 +20,8 @@ resource "aws_vpc" "this" {
 resource "aws_default_security_group" "this" {
   count  = local.workers
   vpc_id = aws_vpc.this[0].id
-  # Sem regras de propósito, ninguém deve usar o default SG, tudo (launch
-  # template do worker) usa aws_security_group.spot_worker[0] explicitamente.
+  # Intentionally has no rules. Resources must not use the default security group;
+  # the worker launch template explicitly uses aws_security_group.spot_worker[0].
 }
 
 resource "aws_internet_gateway" "this" {
@@ -35,9 +35,8 @@ resource "aws_subnet" "public" {
   vpc_id            = aws_vpc.this[0].id
   cidr_block        = cidrsubnet(aws_vpc.this[0].cidr_block, 8, count.index)
   availability_zone = data.aws_availability_zones.available.names[count.index]
-  # O IP público é atribuído só pela launch
-  # template do worker Spot (network_interfaces), não por padrão a qualquer
-  # instância que caia nessa subnet.
+  # Only the Spot worker launch template (network_interfaces) assigns a public IP;
+  # instances launched in this subnet do not get one by default.
   tags = merge(local.tags, { Name = "${var.cluster_name}-spot-${count.index}" })
 }
 
@@ -59,14 +58,14 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public[0].id
 }
 
-# checkov:skip=CKV2_AWS_5: attachado via network_interfaces.security_groups
-# na launch template (asg.tf). O Checkov não traça a referência através do
-# mixed_instances_policy/launch_template aninhado do ASG.
+# checkov:skip=CKV2_AWS_5: Attached through network_interfaces.security_groups
+# in the launch template (asg.tf). Checkov does not follow the reference through
+# the ASG's nested mixed_instances_policy/launch_template.
 resource "aws_security_group" "spot_worker" {
   count       = local.workers
   name_prefix = "${var.cluster_name}-spot-"
   vpc_id      = aws_vpc.this[0].id
-  description = "Worker Spot sem regra de entrada, so conecta outbound (Tailscale)"
+  description = "Spot worker with no ingress rules; outbound connections only (Tailscale)"
 
   egress {
     description = "DNS"
@@ -101,7 +100,7 @@ resource "aws_security_group" "spot_worker" {
   }
 
   egress {
-    description = "Tailscale WireGuard direto"
+    description = "Direct Tailscale WireGuard"
     from_port   = 41641
     to_port     = 41641
     protocol    = "udp"

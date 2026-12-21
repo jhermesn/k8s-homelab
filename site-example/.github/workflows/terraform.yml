@@ -1,8 +1,8 @@
-# Plan no PR (role read-only), apply no push da main (role de apply, só no
-# environment "production": configure required reviewers nele).
-# Variáveis do repo (Settings > Secrets and variables > Actions > Variables):
+# Plan on pull requests (read-only role); apply on pushes to main (apply role, only in
+# the "production" environment: configure required reviewers there).
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
 #   AWS_REGION, TF_STATE_BUCKET, AWS_ROLE_ARN_PLAN, AWS_ROLE_ARN_APPLY
-# Nenhum secret no GitHub: credenciais via OIDC; o stack cloudflare lê o token do SSM.
+# No GitHub secrets: credentials use OIDC; the Cloudflare stack reads its token from SSM.
 name: terraform
 
 on:

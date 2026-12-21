@@ -1,7 +1,7 @@
 resource "aws_s3_bucket" "etcd_backup" {
-  # checkov:skip=CKV_AWS_18: access logs exigiriam outro bucket; CloudTrail cobre auditoria de API.
-  # checkov:skip=CKV_AWS_144: replicação cross-region custaria mais que a infra inteira.
-  # checkov:skip=CKV2_AWS_62: sem consumidor de eventos.
+  # checkov:skip=CKV_AWS_18: Access logs need another bucket; CloudTrail provides API auditing.
+  # checkov:skip=CKV_AWS_144: Cross-region replication would cost more than the infrastructure.
+  # checkov:skip=CKV2_AWS_62: No event consumer is configured.
   bucket = var.etcd_backup_bucket_name
   tags   = local.tags
 }
@@ -27,7 +27,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "etcd_backup" {
       sse_algorithm     = "aws:kms"
       kms_master_key_id = var.kms_key_arn
     }
-    bucket_key_enabled = true # menos chamadas KMS (custo)
+    bucket_key_enabled = true # Reduces KMS requests and cost.
   }
 }
 

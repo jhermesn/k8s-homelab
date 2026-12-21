@@ -1,8 +1,8 @@
 ---
-# One-shot: CNI e Argo CD precisam existir antes do GitOps. Depois disso o
-# Argo CD adota os dois releases (mesmos values) e passa a ser a fonte da verdade.
-# Manifests e values são lidos no controller; nada é gravado no disco do nó.
-- name: Gateway API CRDs (pré-requisito do Cilium Gateway)
+# Run once: install the CNI and Argo CD before GitOps. Argo CD then adopts both
+# releases with the same values and becomes their source of truth.
+# Manifests and values are read on the controller; nothing is written to the node.
+- name: Install Gateway API CRDs required by Cilium Gateway
   kubernetes.core.k8s:
     kubeconfig: "{{ gitops_kubeconfig }}"
     definition: "{{ lookup('kubernetes.core.kustomize', dir=gitops_platform_dir ~ '/gateway-api-crds/manifests') }}"
@@ -10,7 +10,7 @@
     server_side_apply:
       field_manager: gitops-bootstrap
 
-- name: Cilium
+- name: Install Cilium
   kubernetes.core.helm:
     kubeconfig: "{{ gitops_kubeconfig }}"
     name: cilium
@@ -28,7 +28,7 @@
       cluster: {name: "{{ cfg.cluster.name }}"}
       ipv6: {enabled: "{{ cfg.cluster.dualStack | bool }}"}
 
-- name: Argo CD
+- name: Install Argo CD
   kubernetes.core.helm:
     kubeconfig: "{{ gitops_kubeconfig }}"
     name: argocd
@@ -43,7 +43,7 @@
   vars:
     c: "{{ gitops_root_values.components.argocd }}"
 
-- name: Deploy key do repo do site (SSM)
+- name: Read the site repository deploy key from SSM
   ansible.builtin.set_fact:
     gitops_site_repo_key: "{{ lookup('amazon.aws.ssm_parameter', gitops_site_repo_key_param, region=cfg.aws.region) }}"
   when: cfg.site.repoURL.startswith(('git@', 'ssh://'))
@@ -51,7 +51,7 @@
   delegate_to: localhost
   become: false
 
-- name: Secret do repositório do site
+- name: Create the site repository Secret
   kubernetes.core.k8s:
     kubeconfig: "{{ gitops_kubeconfig }}"
     template: site-repo-secret.yaml.j2
@@ -59,7 +59,7 @@
   when: gitops_site_repo_key is defined
   no_log: true
 
-- name: Application raiz
+- name: Create the root Application
   kubernetes.core.k8s:
     kubeconfig: "{{ gitops_kubeconfig }}"
     template: root-app.yaml.j2

@@ -1,4 +1,4 @@
-# Ferramentas e checks do CI. Localmente: `mise install && mise run validate`.
+# CI tools and checks. Locally run `mise install && mise run validate`.
 min_version = "2026.12.14"
 
 [settings]
@@ -23,9 +23,9 @@ _.path = [".venv/bin"]
 postinstall = "uv sync --locked"
 
 [tasks.validate]
-description = "Todas as validações do CI"
+description = "All CI validations"
 depends = ["validate:*"]
 
 [tasks."validate:yaml"]
-description = "yamllint estrito no repo inteiro"
+description = "Strict yamllint across the repository"
 run = "yamllint --strict ."

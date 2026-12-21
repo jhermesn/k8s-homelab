@@ -15,7 +15,7 @@ spec:
   data:
     - secretKey: token
       remoteRef:
-        # Escrito pelo terraform (módulo cloudflare-tunnel).
+        # Written by the cloudflare-tunnel Terraform module.
         key: {{ .Values.aws.ssmPrefix }}/cloudflared/tunnel-token
 ---
 apiVersion: apps/v1
@@ -31,9 +31,9 @@ spec:
     metadata:
       labels: {app: cloudflared}
     spec:
-      # hostNetwork: alcança o Envoy do Cilium Gateway em 127.0.0.1:8080 (o único
-      # jeito de expor o Gateway sem LoadBalancer bare-metal). Só conexões de saída.
-      # NetworkPolicy não se aplica a pods hostNetwork.
+      # hostNetwork reaches the Cilium Gateway Envoy at 127.0.0.1:8080, exposing the
+      # Gateway without a bare-metal LoadBalancer. Only outbound connections.
+      # NetworkPolicy does not apply to hostNetwork pods.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false

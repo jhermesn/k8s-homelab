@@ -1,5 +1,5 @@
-# Cloudflare Tunnel -> 127.0.0.1:8080 (Envoy do Cilium em hostNetwork) -> HTTPRoute.
-# Porta > 1023: Envoy sem NET_BIND_SERVICE. UFW nega 8080 vindo da LAN.
+# Cloudflare Tunnel -> 127.0.0.1:8080 (Cilium Envoy on hostNetwork) -> HTTPRoute.
+# Port > 1023 means Envoy needs no NET_BIND_SERVICE. UFW blocks LAN traffic to 8080.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -13,4 +13,4 @@ spec:
       protocol: HTTP
       allowedRoutes:
         namespaces:
-          from: All # operador único; restrinja com Selector se houver multi-tenant
+          from: All # Single-operator setup; restrict with a Selector for multi-tenant clusters

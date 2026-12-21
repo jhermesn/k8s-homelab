@@ -1,5 +1,5 @@
-# Zero Trust Access na frente das UIs administrativas (Argo CD, Hubble,
-# Prometheus...): login por e-mail (OTP) antes de chegar no cluster.
+# Zero Trust Access protects administrative UIs (Argo CD, Hubble, Prometheus, etc.)
+# with email login (OTP) before requests reach the cluster.
 resource "cloudflare_zero_trust_access_policy" "owners" {
   account_id       = var.account_id
   name             = "${var.tunnel_name}-owners"

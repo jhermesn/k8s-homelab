@@ -1,10 +1,10 @@
 # overrides/
 
-Ajustes de values por componente **sem fork do template**: `overrides/<dir>.yaml`
-é o último valueFile do Application do componente (o `<dir>` é o nome do Application,
-ex.: `cilium`, `kube-prometheus-stack`). Arquivo ausente é ignorado.
+Override component values **without forking the template**: `overrides/<dir>.yaml`
+is the last valueFile for the component's Application (`<dir>` is the Application name,
+for example, `cilium` or `kube-prometheus-stack`). Missing files are ignored.
 
-Exemplo `overrides/kube-prometheus-stack.yaml`:
+Example `overrides/kube-prometheus-stack.yaml`:
 
 ```yaml
 prometheus:

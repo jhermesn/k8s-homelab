@@ -1,46 +1,46 @@
 variable "cluster_name" {
-  description = "Nome do cluster; prefixo de roles IAM e tags do cluster-autoscaler"
+  description = "Cluster name; prefix for IAM roles and cluster-autoscaler tags"
   type        = string
 }
 
 variable "kubernetes_version" {
-  description = "Versão do Kubernetes (ex.: 1.36.8) instalada nos workers Spot"
+  description = "Kubernetes version (for example, 1.36.8) installed on Spot workers"
   type        = string
 }
 
 variable "api_endpoint" {
-  description = "Host do API server alcançável pelos workers via tailnet (MagicDNS ou IP 100.x), sem porta"
+  description = "API server host reachable by workers over the tailnet (MagicDNS or 100.x IP), without a port"
   type        = string
 }
 
 variable "ssm_prefix" {
-  description = "Prefixo dos parâmetros SSM (ex.: /k8s-homelab)"
+  description = "SSM parameter prefix (for example, /k8s-homelab)"
   type        = string
 }
 
 variable "kms_key_arn" {
-  description = "CMK dos SecureString e do bucket de backup (output do state-bootstrap)"
+  description = "CMK for SecureString parameters and the backup bucket (state-bootstrap output)"
   type        = string
 }
 
 variable "oidc_bucket_name" {
-  description = "Bucket público (só 2 objetos) com o discovery OIDC do kube-apiserver"
+  description = "Public bucket containing the kube-apiserver OIDC discovery documents (two objects only)"
   type        = string
 }
 
 variable "etcd_backup_bucket_name" {
-  description = "Bucket privado dos snapshots do etcd"
+  description = "Private bucket for etcd snapshots"
   type        = string
 }
 
 variable "etcd_backup_retention_days" {
-  description = "Dias de retenção dos snapshots"
+  description = "Snapshot retention period in days"
   type        = number
   default     = 14
 }
 
 variable "spot_workers" {
-  description = "Workers Spot sob demanda (ASG escalado pelo cluster-autoscaler)"
+  description = "On-demand Spot workers (ASG scaled by cluster-autoscaler)"
   type = object({
     enabled         = bool
     instance_types  = list(string)
@@ -50,13 +50,13 @@ variable "spot_workers" {
 }
 
 variable "dual_stack" {
-  description = "Registrar o IPv6 da tailnet como node-ip adicional"
+  description = "Register the tailnet IPv6 address as an additional node-ip"
   type        = bool
   default     = true
 }
 
 variable "tailscale_advertise_tags" {
-  description = "Tags ACL da Tailscale anunciadas pelos workers (obrigatório com OAuth client secret)"
+  description = "Tailscale ACL tags advertised by workers (required with an OAuth client secret)"
   type        = string
   default     = "tag:k8s-worker"
 }

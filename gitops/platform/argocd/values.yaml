@@ -1,5 +1,5 @@
-# Argo CD enxuto para 12 GB: sem Dex/notifications, réplicas únicas.
-# TLS termina na Cloudflare; o tunnel fala HTTP com o Gateway.
+# Argo CD uses single replicas; Dex and notifications are disabled.
+# TLS terminates at Cloudflare; the tunnel uses HTTP to reach the Gateway.
 configs:
   params:
     server.insecure: true
@@ -7,8 +7,8 @@ configs:
     admin.enabled: true
     exec.enabled: false
     timeout.reconciliation: 180s
-    # Sync waves do App of Apps só esperam o filho ficar Healthy com este
-    # health check (removido do core no Argo CD 1.8).
+    # App of Apps sync waves wait for each child to become Healthy using this
+    # health check (removed from Argo CD core in 1.8).
     resource.customizations.health.argoproj.io_Application: |
       hs = {}
       hs.status = "Progressing"
@@ -22,7 +22,7 @@ configs:
         end
       end
       return hs
-    # caBundle injetado em runtime (ESO, kube-prometheus-stack, Kyverno): não é drift.
+    # Ignore caBundle values injected at runtime by ESO, Prometheus, and Kyverno.
     resource.customizations.ignoreDifferences.admissionregistration.k8s.io_MutatingWebhookConfiguration: |
       jqPathExpressions:
         - '.webhooks[]?.clientConfig.caBundle'
@@ -33,7 +33,7 @@ configs:
       jqPathExpressions:
         - '.spec.conversion.webhook.clientConfig.caBundle'
   repositories:
-    # Charts Helm em registry OCI precisam de enableOCI.
+    # Helm charts in OCI registries require enableOCI.
     aws-ecr-helm:
       name: aws-ecr-helm
       type: helm

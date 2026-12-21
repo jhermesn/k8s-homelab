@@ -13,7 +13,7 @@ resource "aws_iam_role" "spot_worker" {
   })
 }
 
-# Só os parâmetros do bootstrap do nó; nada de acesso ao resto do SSM.
+# Access only the node bootstrap parameters, not the rest of SSM.
 data "aws_iam_policy_document" "spot_worker" {
   count = local.workers
 
@@ -47,7 +47,7 @@ resource "aws_iam_instance_profile" "spot_worker" {
   role  = aws_iam_role.spot_worker[0].name
 }
 
-# ---- cluster-autoscaler (IRSA, ver irsa.tf)
+# ---- cluster-autoscaler (IRSA, see irsa.tf)
 data "aws_iam_policy_document" "cluster_autoscaler" {
   count = local.workers
 
@@ -65,7 +65,7 @@ data "aws_iam_policy_document" "cluster_autoscaler" {
       "ec2:DescribeLaunchTemplateVersions",
       "ec2:GetInstanceTypesFromInstanceRequirements",
     ]
-    resources = ["*"] # describe não suporta resource-level
+    resources = ["*"] # Describe actions do not support resource-level permissions.
   }
 
   statement {

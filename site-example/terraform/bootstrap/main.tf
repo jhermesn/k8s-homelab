@@ -1,7 +1,7 @@
-# Uma vez, com credenciais de admin locais (SSO). State LOCAL de propósito:
-# cria o bucket que os outros stacks usam como backend.
+# Run once with local administrator credentials (SSO). State is intentionally local:
+# this creates the bucket used as the backend by the other stacks.
 #   terraform init && terraform apply
-# Guarde o terraform.tfstate deste diretório fora do Git (ex.: cofre de senhas).
+# Store this directory's terraform.tfstate outside Git (for example, in a password manager).
 locals {
   cfg = yamldecode(file("${path.module}/../../cluster-config.yaml"))
 }
@@ -30,7 +30,7 @@ module "bootstrap" {
   managed_bucket_prefix = "<UNIQUE_PREFIX>-k8s-"
 }
 
-# Migrando do layout antigo (terraform/bootstrap com recursos na raiz)? Descomente:
+# Migrating from the old layout (resources in the terraform/bootstrap root)? Uncomment:
 # moved {
 #   from = aws_s3_bucket.state
 #   to   = module.bootstrap.aws_s3_bucket.state

@@ -1,4 +1,4 @@
-{{/* Lê uma chave pontilhada ("aws.spotWorkers.enabled") de .Values. */}}
+{{/* Read a dotted key ("aws.spotWorkers.enabled") from .Values. */}}
 {{- define "root.lookup" -}}
 {{- $cur := .root -}}
 {{- range $k := splitList "." .path -}}
@@ -7,13 +7,13 @@
 {{- $cur -}}
 {{- end -}}
 
-{{/* Componente ativo: enabled e (sem requires ou requires == true). */}}
+{{/* Active component: enabled, and its requires key (if any) is true. */}}
 {{- define "root.active" -}}
 {{- $c := .c -}}
 {{- if and $c.enabled (or (not $c.requires) (eq (include "root.lookup" (dict "root" .root "path" $c.requires)) "true")) -}}true{{- end -}}
 {{- end -}}
 
-{{/* Repos que um AppProject aceita: template, site e os charts dos seus componentes. */}}
+{{/* Repos an AppProject accepts: the template, the site and its components' chart repos. */}}
 {{- define "root.sourceRepos" -}}
 {{- $repos := list .root.template.repoURL .root.site.repoURL -}}
 {{- range $c := .root.components -}}
@@ -24,12 +24,12 @@
 {{- toYaml (uniq $repos) -}}
 {{- end -}}
 
-{{/* ARN da role IRSA de um componente (criada pelo módulo terraform aws-hybrid). */}}
+{{/* IRSA role ARN for a component (created by the aws-hybrid Terraform module). */}}
 {{- define "root.roleArn" -}}
 arn:aws:iam::{{ .root.aws.accountId }}:role/{{ .root.cluster.name }}-{{ .name }}
 {{- end -}}
 
-{{/* Contexto do site passado aos charts locais (config/). */}}
+{{/* Site context passed to the local config/ charts. */}}
 {{- define "root.siteValues" -}}
 cluster: {{ toYaml .Values.cluster | nindent 2 }}
 aws: {{ toYaml .Values.aws | nindent 2 }}
@@ -45,7 +45,7 @@ components:
 {{- end }}
 {{- end -}}
 
-{{/* Labels de namespace: PSA + tier (Kyverno ignora tier=platform). */}}
+{{/* Namespace labels: PSA and tier (Kyverno ignores tier=platform). */}}
 {{- define "root.nsLabels" -}}
 {{- $lvl := .psa | default "baseline" -}}
 pod-security.kubernetes.io/enforce: {{ $lvl }}

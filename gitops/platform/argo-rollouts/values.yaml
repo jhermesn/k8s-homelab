@@ -1,5 +1,5 @@
-# Progressive delivery (CAPA): canary/blue-green. Dashboard desligado (use
-# `kubectl argo rollouts dashboard` local sob demanda).
+# Progressive delivery: canary and blue-green. The dashboard is off; run
+# `kubectl argo rollouts dashboard` locally when needed.
 controller:
   replicas: 1
   resources:

@@ -1,5 +1,5 @@
 ---
-- name: Diretórios de políticas e audit
+- name: Create policy and audit directories
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -8,14 +8,14 @@
     mode: "0700"
   loop: ["{{ kubeadm_policies_dir }}", "{{ kubeadm_audit_log_dir }}"]
 
-- name: Chave de criptografia de Secrets (SSM, gerada pelo Terraform)
+- name: Read the Secrets encryption key from SSM
   ansible.builtin.set_fact:
     kubeadm_encryption_key: "{{ lookup('amazon.aws.ssm_parameter', kubeadm_encryption_key_param, region=cfg.aws.region) }}"
   no_log: true
   delegate_to: localhost
   become: false
 
-- name: Políticas do kube-apiserver
+- name: Install kube-apiserver policies
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ kubeadm_policies_dir }}/{{ item }}"
@@ -26,7 +26,7 @@
   no_log: "{{ item == 'encryption-config.yaml' }}"
   notify: Restart kube-apiserver
 
-- name: Config do kubeadm
+- name: Configure kubeadm
   ansible.builtin.template:
     src: kubeadm-config.yaml.j2
     dest: "{{ kubeadm_config_path }}"
@@ -35,12 +35,12 @@
     mode: "0600"
   register: kubeadm_config
 
-- name: Cluster já inicializado?
+- name: Check whether the cluster is initialized
   ansible.builtin.stat:
     path: /etc/kubernetes/admin.conf
   register: kubeadm_admin_conf
 
-- name: Reconfigurar control plane existente
+- name: Reconfigure the existing control plane
   ansible.builtin.command: "{{ item }}"
   loop:
     - kubeadm init phase control-plane all --config {{ kubeadm_config_path }}
@@ -48,15 +48,15 @@
   when: kubeadm_admin_conf.stat.exists and kubeadm_config is changed
   changed_when: true
 
-- name: Kubeadm init
+- name: Initialize the cluster with kubeadm
   ansible.builtin.command: kubeadm init --config {{ kubeadm_config_path }} {{ kubeadm_init_extra_args }}
   when: not kubeadm_admin_conf.stat.exists
   changed_when: true
 
-- name: Kubeconfig do usuário
+- name: Configure the user kubeconfig
   ansible.builtin.include_tasks: kubeconfig.yml
 
-- name: Control plane agendável (single node)
+- name: Make the control plane schedulable on a single-node cluster
   kubernetes.core.k8s_taint:
     kubeconfig: /etc/kubernetes/admin.conf
     name: "{{ ansible_facts.hostname }}"

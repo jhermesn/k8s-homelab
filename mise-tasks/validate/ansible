@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="ansible-playbook --syntax-check e ansible-lint"
+#MISE description="Playbook syntax check and ansible-lint"
 #MISE dir="ansible"
 set -euo pipefail
 

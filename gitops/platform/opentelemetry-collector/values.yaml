@@ -1,7 +1,7 @@
-# Gateway OTLP único do cluster (OTCA): apps enviam para
-#   opentelemetry-collector.monitoring:4317 (gRPC) / :4318 (HTTP)
-# Métricas -> Prometheus local (OTLP receiver). Com Grafana Cloud ligado o site
-# injeta o exporter otlphttp/grafana (traces, métricas e logs).
+# Cluster OTLP gateway. Apps send data to
+#   opentelemetry-collector.monitoring:4317 (gRPC) / :4318 (HTTP).
+# Metrics go to local Prometheus (OTLP receiver). When Grafana Cloud is enabled,
+# the site adds the otlphttp/grafana exporter for traces, metrics, and logs.
 mode: deployment
 image:
   repository: otel/opentelemetry-collector-k8s

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-#MISE description="Renderiza chart raiz, charts config/ e kustomizations e valida com kubeconform"
-# O render dos charts upstream com os nossos values fica com o Argo CD
-# (erro de values vira ComparisonError e nada é aplicado no cluster).
+#MISE description="Render root and config charts and Kustomize builds; validate with kubeconform"
+# Argo CD renders upstream charts with these values; a values error becomes
+# a ComparisonError and prevents the resources from being applied.
 set -euo pipefail
 
 kc() {
@@ -12,18 +12,18 @@ kc() {
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-echo "# chart raiz: defaults e tudo ligado"
+echo "# root chart: defaults and all components enabled"
 helm template root gitops/root -f site-example/cluster-config.yaml | kc
 helm template root gitops/root -f site-example/cluster-config.yaml \
   -f gitops/root/ci/everything-on-values.yaml | tee "$tmp/root.yaml" | kc
 
-echo "# charts locais (config/) com os values que o Argo CD passa"
+echo "# local config charts with values passed by Argo CD"
 yq 'select(.kind == "Application" and .metadata.name == "gateway") | .spec.sources[] | select(.path == "*/config") | .helm.valuesObject' \
   "$tmp/root.yaml" >"$tmp/site-values.yaml"
 for c in gitops/*/*/config; do
   helm template "$(basename "$(dirname "$c")")" "$c" -f "$tmp/site-values.yaml"
 done | kc
 
-echo "# kustomizations (manifests/) e apps do site de exemplo"
+echo "# Kustomize manifests and example site apps"
 for k in gitops/*/*/manifests; do kustomize build "$k"; echo ---; done | kc
 kc site-example/apps

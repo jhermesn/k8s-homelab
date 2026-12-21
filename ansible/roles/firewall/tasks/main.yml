@@ -1,10 +1,10 @@
 ---
-- name: Instalar UFW
+- name: Install UFW
   ansible.builtin.apt:
     name: ufw
     state: present
 
-- name: Política padrão
+- name: Set default firewall policies
   community.general.ufw:
     direction: "{{ item.direction }}"
     default: "{{ item.policy }}"
@@ -12,13 +12,13 @@
     - {direction: incoming, policy: deny}
     - {direction: outgoing, policy: allow}
 
-- name: SSH pela LAN (até ssh_only_via_tailscale=true)
+- name: Allow SSH over the LAN unless ssh_only_via_tailscale is enabled
   community.general.ufw:
     rule: "{{ 'delete' if ssh_only_via_tailscale | bool else 'allow' }}"
     name: OpenSSH
   failed_when: false
 
-- name: SSH pela tailnet
+- name: Allow SSH over the tailnet
   community.general.ufw:
     rule: allow
     interface: tailscale0
@@ -26,9 +26,9 @@
     port: "22"
     proto: tcp
 
-# Só o que nós da tailnet (workers Spot) precisam alcançar no control plane.
-# etcd, scheduler e controller-manager ficam em 127.0.0.1 (single control plane).
-- name: Portas Kubernetes/Cilium em tailscale0
+# Allow only the ports tailnet nodes (Spot workers) need on the control plane.
+# etcd, scheduler, and controller-manager listen on 127.0.0.1.
+- name: Allow Kubernetes and Cilium ports on tailscale0
   community.general.ufw:
     rule: allow
     interface: tailscale0
@@ -43,15 +43,15 @@
     - {port: "4240", proto: tcp, comment: cilium-health}
     - {port: "4244", proto: tcp, comment: hubble-peer}
 
-# Pods (Alloy, Prometheus, Hubble relay) falam com serviços do próprio host
-# (kubelet, node-exporter, gateway em hostNetwork).
-- name: Tráfego dos pod CIDRs para o host
+# Pods (Alloy, Prometheus, Hubble relay) access host services such as kubelet,
+# node-exporter, and the hostNetwork gateway.
+- name: Allow pod CIDR traffic to the host
   community.general.ufw:
     rule: allow
     from_ip: "{{ item }}"
     comment: pod-cidr
   loop: "{{ [cfg.cluster.network.podCIDRv4] + ([cfg.cluster.network.podCIDRv6] if cfg.cluster.dualStack | bool else []) }}"
 
-- name: Habilitar UFW
+- name: Enable UFW
   community.general.ufw:
     state: enabled

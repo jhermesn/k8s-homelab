@@ -1,5 +1,5 @@
-# Token da Cloudflare usado pelo workflow de Terraform (stack cloudflare/).
-# Valor real entra fora do Terraform (não passa por tfvars nem pelo state):
+# Cloudflare token used by the Terraform workflow (cloudflare/ stack).
+# Set the real value outside Terraform (it does not pass through tfvars or state):
 #   aws ssm put-parameter --overwrite --type SecureString \
 #     --name <ssm_prefix>/terraform/cloudflare-api-token --value '<token>'
 resource "aws_ssm_parameter" "cloudflare_api_token" {

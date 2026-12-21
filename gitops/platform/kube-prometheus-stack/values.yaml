@@ -1,12 +1,11 @@
-# Prometheus + Alertmanager leves para PromQL, ServiceMonitor/PodMonitor,
-# regras e alertas (PCA). Grafana fica no Grafana Cloud.
-# Site injeta: nodeExporter/kubeStateMetrics (desligados se o k8s-monitoring já os sobe).
+# Prometheus and Alertmanager for PromQL, ServiceMonitor/PodMonitor, rules, and alerts.
+# Grafana runs in Grafana Cloud. The site sets nodeExporter/kubeStateMetrics,
+# which are disabled when k8s-monitoring already provides them.
 grafana:
   enabled: false
 
-# kubeadm deixa scheduler/controller-manager/etcd em 127.0.0.1 (CIS/CKS) e não
-# há kube-proxy (Cilium). Expor essas métricas é decisão consciente: ver
-# docs/kubestronaut-labs.md (PCA x CKS).
+# kubeadm binds scheduler, controller-manager, and etcd to 127.0.0.1 (CIS);
+# Cilium replaces kube-proxy. Exposing these metrics is an explicit choice.
 kubeControllerManager:
   enabled: false
 kubeScheduler:
@@ -34,9 +33,9 @@ prometheus:
     retentionSize: 3GB
     scrapeInterval: 60s
     evaluationInterval: 60s
-    # Recebe métricas OTLP do opentelemetry-collector (/api/v1/otlp).
+    # Receives OTLP metrics from opentelemetry-collector (/api/v1/otlp).
     enableOTLPReceiver: true
-    # Descobre ServiceMonitor/PodMonitor/PrometheusRule de qualquer namespace.
+    # Discovers ServiceMonitor, PodMonitor, and PrometheusRule resources in all namespaces.
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false

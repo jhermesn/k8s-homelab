@@ -1,6 +1,6 @@
-# Mesmo padrão do EKS: SA anotada com a role IRSA. O ESO pede um token
-# (TokenRequest, audience sts.amazonaws.com) para esta SA e faz
-# AssumeRoleWithWebIdentity. Nenhuma credencial AWS no cluster.
+# Use the EKS pattern: annotate the service account with the IRSA role. ESO
+# requests a token for this service account (TokenRequest, audience sts.amazonaws.com)
+# and calls AssumeRoleWithWebIdentity. No AWS credentials are stored in the cluster.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

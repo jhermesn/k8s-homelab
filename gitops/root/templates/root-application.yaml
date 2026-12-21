@@ -1,6 +1,5 @@
-# Self-management: o Application raiz (aplicado uma vez pelo Ansible) passa
-# a ser renderizado por este chart. Bump de versão do template = mudar
-# template.revision no cluster-config.yaml do site (PR do Renovate).
+# Self-management: this chart renders the root Application after Ansible applies it once.
+# To upgrade the template, change template.revision in the site cluster-config.yaml (Renovate PR).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

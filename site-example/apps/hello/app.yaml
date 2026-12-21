@@ -1,6 +1,6 @@
-# App de exemplo: cada diretório em apps/ vira um Application (ApplicationSet
-# site-apps) no namespace de mesmo nome, com PSA restricted e Kyverno em Enforce.
-# Rollout canary (Argo Rollouts) + HTTPRoute no Gateway + CiliumNetworkPolicy.
+# Example application: each directory in apps/ becomes an Application (ApplicationSet
+# site-apps) in a namespace with the same name, with restricted PSA and Kyverno in Enforce mode.
+# Canary rollout (Argo Rollouts), HTTPRoute on the Gateway, and CiliumNetworkPolicy.
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -26,12 +26,12 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: hello
-          # Pin por digest; o Renovate atualiza tag+digest via PR.
+          # Pin by digest; Renovate updates the tag and digest through a pull request.
           image: mccutchen/go-httpbin:2.26.0@sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4
           ports:
             - {containerPort: 8080, name: http}
           env:
-            # Traces/métricas OTLP para o gateway do cluster.
+            # Send OTLP traces and metrics to the cluster gateway.
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://opentelemetry-collector.monitoring:4318
           securityContext:
@@ -63,14 +63,14 @@ spec:
   parentRefs:
     - name: cilium-gateway
       namespace: gateway
-  hostnames: ["hello.example.com"] # + cloudflare.hostnames.hello no cluster-config.yaml
+  hostnames: ["hello.example.com"] # Also set cloudflare.hostnames.hello in cluster-config.yaml
   rules:
     - backendRefs:
         - name: hello
           port: 80
 ---
-# O Envoy do Cilium Gateway chega com a identity reservada "ingress"; uma
-# NetworkPolicy com namespaceSelector no ns `gateway` não casa e derruba o tráfego.
+# Cilium Gateway's Envoy uses the reserved "ingress" identity. A NetworkPolicy
+# with a namespaceSelector for the `gateway` namespace will not match and blocks traffic.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

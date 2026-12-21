@@ -4,12 +4,12 @@ data "aws_ssm_parameter" "ubuntu" {
 }
 
 resource "aws_launch_template" "spot_worker" {
-  # checkov:skip=CKV_AWS_88: IP público necessário (sem NAT, que custaria mais que o worker);
-  # o security group não tem regra de entrada.
+  # checkov:skip=CKV_AWS_88: A public IP avoids NAT, which would cost more than the worker;
+  # the security group has no ingress rules.
   count         = local.workers
   name_prefix   = "${var.cluster_name}-spot-"
   image_id      = data.aws_ssm_parameter.ubuntu[0].value
-  instance_type = var.spot_workers.instance_types[0] # sobrescrito pelos overrides do ASG
+  instance_type = var.spot_workers.instance_types[0] # Overridden by ASG overrides.
 
   network_interfaces {
     associate_public_ip_address = true
@@ -34,7 +34,7 @@ resource "aws_launch_template" "spot_worker" {
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required" # IMDSv2
-    http_put_response_hop_limit = 1          # pods sem hostNetwork não alcançam o IMDS
+    http_put_response_hop_limit = 1          # Pods without hostNetwork cannot reach IMDS.
   }
 
   user_data = base64encode(templatefile("${path.module}/userdata.sh.tpl", {
@@ -67,7 +67,7 @@ resource "aws_autoscaling_group" "spot_worker" {
   max_size            = var.spot_workers.max_size
   desired_capacity    = 0
   vpc_zone_identifier = aws_subnet.public[*].id
-  # Repõe a instância ao receber recomendação de rebalanceamento (antes do aviso de 2 min).
+  # Replace the instance when a rebalance recommendation arrives, before the 2-minute notice.
   capacity_rebalance = true
 
   mixed_instances_policy {
@@ -83,7 +83,7 @@ resource "aws_autoscaling_group" "spot_worker" {
         version            = aws_launch_template.spot_worker[0].latest_version
       }
 
-      # Diversificação = mais pools Spot = menos interrupção/falta de capacidade.
+      # More Spot pools improve capacity availability and reduce interruptions.
       dynamic "override" {
         for_each = var.spot_workers.instance_types
         content {
@@ -96,10 +96,10 @@ resource "aws_autoscaling_group" "spot_worker" {
   dynamic "tag" {
     for_each = merge(local.tags, {
       Name = "${var.cluster_name}-spot-worker"
-      # Auto-discovery do cluster-autoscaler
+      # cluster-autoscaler auto-discovery
       "k8s.io/cluster-autoscaler/enabled"             = "true"
       "k8s.io/cluster-autoscaler/${var.cluster_name}" = "owned"
-      # Scale-from-zero: o CA simula o nó a partir destas tags (labels do kubelet no userdata)
+      # Scale from zero: the autoscaler uses these tags to model the node (kubelet labels in user data).
       "k8s.io/cluster-autoscaler/node-template/label/node.kubernetes.io/lifecycle" = "spot"
     })
     content {
@@ -116,7 +116,7 @@ resource "aws_autoscaling_group" "spot_worker" {
     }
   }
 
-  # desired_capacity pertence ao cluster-autoscaler
+  # desired_capacity is managed by cluster-autoscaler.
   lifecycle {
     ignore_changes = [desired_capacity]
   }

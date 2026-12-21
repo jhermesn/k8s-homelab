@@ -1,11 +1,11 @@
 ---
-# Converge o SO do control plane (idempotente) e inicializa o cluster.
+# Converges the control plane OS (idempotent) and initializes the cluster.
 #   ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml
 - name: Control plane
   hosts: control_plane
   become: true
   pre_tasks:
-    - name: Carregar cluster-config.yaml do site
+    - name: Load the site's cluster-config.yaml
       ansible.builtin.include_vars:
         file: "{{ site_config_file | default(inventory_dir ~ '/../cluster-config.yaml') }}"
         name: cfg

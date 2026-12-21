@@ -1,6 +1,6 @@
-# GitHub Actions -> AWS sem chave estática (OIDC). Duas roles:
-#   plan : PRs (read-only + lock do state + leitura dos segredos do SSM)
-#   apply: push na main, só a partir do environment protegido
+# GitHub Actions to AWS without static keys (OIDC). Two roles:
+#   plan: pull requests (read-only, state lock, and SSM secret reads)
+#   apply: pushes to main, only from the protected environment
 locals {
   gh_oidc_host = "token.actions.githubusercontent.com"
   account_id   = data.aws_caller_identity.current.account_id
@@ -49,7 +49,7 @@ resource "aws_iam_role" "gh" {
   max_session_duration = 3600
 }
 
-# ---- comum: state + segredos do SSM
+# ---- shared: state and SSM secrets
 data "aws_iam_policy_document" "state_and_secrets" {
   statement {
     sid       = "StateList"
@@ -88,13 +88,13 @@ resource "aws_iam_role_policy_attachment" "plan_readonly" {
   policy_arn = "${local.arn_prefix}:iam::aws:policy/ReadOnlyAccess"
 }
 
-# ---- apply: o necessário para os stacks aws/ e cloudflare/.
-# Risco residual documentado: quem controla a role de apply cria roles
-# "${name_prefix}-*" (escalonamento possível). Mitigação: environment
-# protegido com aprovação + branch protection na main do repo do site.
+# ---- apply: permissions required by the aws/ and cloudflare/ stacks.
+# Residual risk: a holder of the apply role can create roles matching
+# "${name_prefix}-*", which may enable privilege escalation. Mitigate with
+# environment approval and branch protection on the site repository's main branch.
 data "aws_iam_policy_document" "apply" {
-  # checkov:skip=CKV_AWS_355: EC2/ASG não suportam bem resource-level scoping para criação de VPC/LT/ASG.
-  # checkov:skip=CKV_AWS_290: idem.
+  # checkov:skip=CKV_AWS_355: EC2/ASG do not support resource-level scoping well for VPC, launch template, and ASG creation.
+  # checkov:skip=CKV_AWS_290: Same reason.
   statement {
     sid       = "Compute"
     actions   = ["ec2:*", "autoscaling:*"]

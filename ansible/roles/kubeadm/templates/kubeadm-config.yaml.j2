@@ -1,8 +1,7 @@
 # {{ ansible_managed }}
-# Mudou algo aqui com o cluster já no ar? O handler regenera o manifest do
-# apiserver (kubeadm init phase control-plane apiserver) e o ConfigMap
-# kube-system/kubeadm-config, que é o que `kubeadm upgrade` usa: editar o
-# static pod na mão é revertido no próximo upgrade (gotcha clássico da CKA).
+# Changes made after cluster initialization are applied by the handler to the
+# API server manifest and kube-system/kubeadm-config, which `kubeadm upgrade`
+# uses. Manual edits to the static pod are reverted by the next upgrade.
 {% set node_ips = [tailscale_ipv4] + ([tailscale_ipv6] if cfg.cluster.dualStack and tailscale_ipv6 else []) %}
 {% set net = cfg.cluster.network %}
 apiVersion: kubeadm.k8s.io/v1beta4
@@ -13,7 +12,7 @@ localAPIEndpoint:
 nodeRegistration:
   criSocket: unix:///run/containerd/containerd.sock
   kubeletExtraArgs:
-    # IP da tailnet: alcançável pelos workers Spot na AWS (VXLAN do Cilium e kubelet).
+    # Tailnet IP reachable by AWS Spot workers for Cilium VXLAN and kubelet traffic.
     - name: node-ip
       value: "{{ node_ips | join(',') }}"
 skipPhases:
@@ -38,8 +37,8 @@ apiServer:
     - "{{ tailscale_ipv4 }}"
     - "{{ ansible_facts.hostname }}"
   extraArgs:
-    # Issuer OIDC público (discovery no S3): a AWS valida os tokens de
-    # ServiceAccount e troca por credenciais via AssumeRoleWithWebIdentity (IRSA).
+    # Public OIDC issuer with discovery in S3. AWS validates ServiceAccount
+    # tokens and exchanges them for credentials through AssumeRoleWithWebIdentity (IRSA).
     - name: service-account-issuer
       value: "{{ kubeadm_oidc_issuer }}"
     - name: service-account-jwks-uri
@@ -83,9 +82,9 @@ scheduler:
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration
 cgroupDriver: systemd
-# CIS/CKS: não altera sysctls sozinho; exige os valores do role kernel.
+# CIS hardening: require the sysctl values set by the kernel role.
 protectKernelDefaults: true
-# CKS: seccomp RuntimeDefault para todo container sem perfil explícito.
+# Apply seccomp RuntimeDefault to containers without an explicit profile.
 seccompDefault: true
 readOnlyPort: 0
 rotateCertificates: true

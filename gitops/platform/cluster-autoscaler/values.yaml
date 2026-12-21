@@ -1,6 +1,6 @@
-# Site injeta: awsRegion, autoDiscovery.clusterName, role IRSA (env + anotação).
+# The site sets awsRegion, autoDiscovery.clusterName, and the IRSA role (env and annotation).
 cloudProvider: aws
-# A minor do CA acompanha a do Kubernetes; o chart 9.61 traz 1.37 por padrão.
+# The autoscaler minor version follows Kubernetes; chart 9.61 defaults to 1.37.
 image:
   tag: v1.36.0
 
@@ -8,7 +8,7 @@ rbac:
   serviceAccount:
     name: cluster-autoscaler
 
-# IRSA sem webhook de pod identity: a mesma injeção que o EKS faz, explícita.
+# Explicit IRSA token injection, matching EKS without a pod identity webhook.
 extraEnv:
   AWS_WEB_IDENTITY_TOKEN_FILE: /var/run/secrets/eks.amazonaws.com/serviceaccount/token
   AWS_STS_REGIONAL_ENDPOINTS: regional
@@ -29,12 +29,12 @@ extraArgs:
   expander: least-waste
   balance-similar-node-groups: true
   skip-nodes-with-local-storage: false
-  # Spot é pago por segundo: devolve rápido quando ocioso.
+  # Spot is billed per second, so scale down quickly when idle.
   scale-down-unneeded-time: 5m
   scale-down-delay-after-add: 5m
   max-node-provision-time: 10m
 
-# Nunca no worker Spot (o CA poderia remover o próprio nó).
+# Keep off Spot workers so the autoscaler cannot remove its own node.
 nodeSelector:
   node-role.kubernetes.io/control-plane: ""
 

@@ -1,14 +1,14 @@
-# Políticas base (KCA/CKS). Formato novo do Kyverno 1.17+: ValidatingPolicy (CEL).
-# Escopo: namespaces de apps (homelab.dev/tier != platform, fora de kube-*).
-# A PSA "restricted" já barra privileged nos apps; a política duplica de propósito
-# (defesa em profundidade + lab comparando PSA x Kyverno).
+# Baseline policies using Kyverno 1.17+ ValidatingPolicy (CEL).
+# Scope: app namespaces (homelab.dev/tier != platform, excluding kube-*).
+# The restricted PSA already blocks privileged containers; this policy adds
+# defense in depth.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
   name: disallow-latest-tag
   annotations:
     policies.kyverno.io/title: Disallow Latest Tag
-    policies.kyverno.io/description: Imagens precisam de tag explícita diferente de latest (ou digest).
+    policies.kyverno.io/description: Images must use an explicit tag other than latest, or a digest.
 spec:
   validationActions: [Deny]
   matchConstraints:
@@ -35,7 +35,7 @@ spec:
         variables.images.all(img, img.contains('@sha256:') ||
         (img.split('/')[img.split('/').size() - 1].contains(':') &&
         !img.endsWith(':latest')))
-      message: "Use tag explícita (não :latest) ou digest @sha256."
+      message: "Use an explicit tag other than :latest, or a @sha256 digest."
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
@@ -43,7 +43,7 @@ metadata:
   name: require-requests-limits
   annotations:
     policies.kyverno.io/title: Require Requests and Limits
-    policies.kyverno.io/description: Containers precisam de requests de CPU/memória e limit de memória.
+    policies.kyverno.io/description: Containers must set CPU and memory requests and a memory limit.
 spec:
   validationActions: [Deny]
   matchConstraints:
@@ -66,7 +66,7 @@ spec:
         has(c.resources) && has(c.resources.requests) &&
         'cpu' in c.resources.requests && 'memory' in c.resources.requests &&
         has(c.resources.limits) && 'memory' in c.resources.limits)
-      message: "Defina resources.requests.{cpu,memory} e resources.limits.memory."
+      message: "Set resources.requests.{cpu,memory} and resources.limits.memory."
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
@@ -74,7 +74,7 @@ metadata:
   name: disallow-privileged
   annotations:
     policies.kyverno.io/title: Disallow Privileged Containers
-    policies.kyverno.io/description: Proíbe privileged e allowPrivilegeEscalation=true.
+    policies.kyverno.io/description: Disallows privileged containers and allowPrivilegeEscalation=true.
 spec:
   validationActions: [Deny]
   matchConstraints:
@@ -97,4 +97,4 @@ spec:
         object.spec.?ephemeralContainers.orValue([])).all(c,
         !c.?securityContext.?privileged.orValue(false) &&
         !c.?securityContext.?allowPrivilegeEscalation.orValue(false))
-      message: "Containers privilegiados ou com allowPrivilegeEscalation=true não são permitidos."
+      message: "Privileged containers and allowPrivilegeEscalation=true are not allowed."
