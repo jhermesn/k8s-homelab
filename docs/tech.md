@@ -1,0 +1,28 @@
+# Tech
+
+| Layer | Tooling |
+|---|---|
+| Node OS | Ubuntu 26.04 LTS, Ansible (`ansible/`) |
+| Cluster | kubeadm, containerd 2.x, Cilium, Gateway API |
+| Delivery | Argo CD app-of-apps (`gitops/root`), Helm charts and kustomize |
+| Cloud | Terraform modules (`terraform/modules`) for AWS and Cloudflare |
+| Dependency updates | Renovate (`renovate.json`) |
+
+## Tool versions
+
+- Binaries (helm, kubeconform, kustomize, yq, crane, terraform, tflint, uv) are pinned in `mise.toml`, with checksums in `mise.lock`.
+- Python tools (ansible-core, ansible-lint, boto3, yamllint) are pinned in `pyproject.toml` and locked in `uv.lock`. `mise install` runs `uv sync`.
+
+## Validation
+
+`mise run validate` runs every task in `mise-tasks/validate/`; CI runs each one as a separate job:
+
+| Task | Checks |
+|---|---|
+| `validate:yaml` | yamllint, strict |
+| `validate:gitops` | Renders the root chart, the local charts and the kustomizations, then kubeconform |
+| `validate:pins` | Every upstream chart version and image digest still resolves |
+| `validate:terraform` | fmt, validate and tflint for each module |
+| `validate:ansible` | Playbook syntax check and ansible-lint (production profile) |
+
+Changes that only a real cluster can prove (bootstrap, IRSA, Spot workers joining) need a manual run on a test node; say so in the pull request.
