@@ -1,5 +1,5 @@
-# Token da Cloudflare: o workflow lê de <ssmPrefix>/terraform/cloudflare-api-token
-# e exporta CLOUDFLARE_API_TOKEN. Permissões mínimas do token:
+# Token da Cloudflare: lido de <ssmPrefix>/terraform/cloudflare-api-token como
+# valor ephemeral (não vai para o state nem para o plan). Permissões mínimas:
 #   Account: Cloudflare Tunnel Edit, Access: Apps and Policies Edit
 #   Zone (só o domínio): DNS Write
 locals {
@@ -28,10 +28,19 @@ terraform {
   }
 }
 
-provider "cloudflare" {}
+provider "cloudflare" {
+  api_token = ephemeral.aws_ssm_parameter.cloudflare_api_token.value
+}
 
 provider "aws" {
   region = local.cfg.aws.region
+}
+
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
+
+ephemeral "aws_ssm_parameter" "cloudflare_api_token" {
+  arn = "arn:${data.aws_partition.current.partition}:ssm:${local.cfg.aws.region}:${data.aws_caller_identity.current.account_id}:parameter${local.cfg.aws.ssmPrefix}/terraform/cloudflare-api-token"
 }
 
 data "aws_kms_alias" "cluster" {
