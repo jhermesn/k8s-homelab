@@ -6,7 +6,7 @@
 # checkov:skip=CKV_AWS_144: replicação cross-region custaria mais que toda
 # a infra que esse state descreve, sem requisito de compliance de DR aqui.
 resource "aws_s3_bucket" "state" {
-  bucket = var.bucket_name
+  bucket = var.state_bucket_name
 }
 
 resource "aws_s3_bucket_versioning" "state" {
