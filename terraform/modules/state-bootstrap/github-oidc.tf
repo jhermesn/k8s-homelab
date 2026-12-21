@@ -8,9 +8,16 @@ locals {
   region       = data.aws_region.current.region
 }
 
+# An AWS account holds one provider per URL: reuse it when another project created it.
 resource "aws_iam_openid_connect_provider" "github" {
+  count          = var.create_github_oidc_provider ? 1 : 0
   url            = "https://${local.gh_oidc_host}"
   client_id_list = ["sts.amazonaws.com"]
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  count = var.create_github_oidc_provider ? 0 : 1
+  url   = "https://${local.gh_oidc_host}"
 }
 
 data "aws_iam_policy_document" "gh_trust" {
@@ -25,7 +32,7 @@ data "aws_iam_policy_document" "gh_trust" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [one(concat(aws_iam_openid_connect_provider.github[*].arn, data.aws_iam_openid_connect_provider.github[*].arn))]
     }
 
     condition {

@@ -23,11 +23,12 @@ provider "aws" {
 module "bootstrap" {
   source = "git::{{ template_repo }}//terraform/modules/state-bootstrap?ref={{ _commit }}"
 
-  name_prefix           = local.cfg.cluster.name
-  state_bucket_name     = "{{ bucket_prefix }}-k8s-tfstate"
-  github_repository     = "{{ github_owner }}/{{ site_repo_name }}"
-  ssm_prefix            = local.cfg.aws.ssmPrefix
-  managed_bucket_prefix = "{{ bucket_prefix }}-k8s-"
+  name_prefix                 = local.cfg.cluster.name
+  state_bucket_name           = "{{ bucket_prefix }}-k8s-tfstate"
+  github_repository           = "{{ github_owner }}/{{ site_repo_name }}"
+  create_github_oidc_provider = {{ (not aws_github_oidc_exists) | lower }}
+  ssm_prefix                  = local.cfg.aws.ssmPrefix
+  managed_bucket_prefix       = "{{ bucket_prefix }}-k8s-"
 }
 
 output "bootstrap" {
