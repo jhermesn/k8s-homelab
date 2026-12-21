@@ -48,7 +48,7 @@ EKS hosts the OIDC discovery documents for you; here a public S3 bucket does it.
 
 ![Spot worker join: External Secrets pushes a rotating join token to SSM and Ansible publishes the CA hash; cluster-autoscaler scales the ASG; the worker reads the token, hash and Tailscale key from SSM, runs tailscale up and joins the kube-apiserver over the tailnet](docs/assets/diagrams/spot-join.drawio.svg)
 
-The worker has no inbound rule at all. Its user data reads a join token that External Secrets rotates every 12 hours, the CA hash that pins the API server's identity, and an ephemeral Tailscale key; then it joins through the control plane's MagicDNS name.
+The worker has no inbound rule at all. Its user data reads a join token that External Secrets rotates every 12 hours, the CA hash that pins the API server's identity, and an ephemeral Tailscale key; then it joins through the control plane's Tailscale IP.
 
 ### Template and site
 
@@ -72,7 +72,7 @@ Choices marked *Learning* were made to practice that technology hands-on; a prod
 | Cilium as CNI, kube-proxy replacement and Gateway API | One component covers pod networking, Services, network policy from L3 to L7, ingress and flow visibility (Hubble). Istio does not replace it: a mesh runs on top of a CNI. |
 | Gateway API instead of an Ingress controller | Gateway API is the successor to Ingress, and Cilium implements it, so there is no separate controller to run. |
 | Cloudflare Tunnel and Access | No port forwarding, works behind carrier-grade NAT, and admin UIs get SSO at the edge before any packet reaches the node. |
-| Tailscale | A WireGuard mesh with NAT traversal and a stable MagicDNS name for the API server, used for admin SSH and for Spot workers to join. |
+| Tailscale | A WireGuard mesh with NAT traversal and a stable 100.x address for the API server, used for admin SSH and for Spot workers to join. |
 | Argo CD app-of-apps | Git is the only source of truth; drift is reverted, and sync waves install CRDs and the CNI before what depends on them. |
 | Public template, private site, Copier | Reusable code stays public and per-installation values stay private. Copier asks for those values once and merges later template changes. |
 | SSM Parameter Store, External Secrets, IRSA | Standard parameters are free, KMS encrypts them, and no static AWS key exists anywhere. |
