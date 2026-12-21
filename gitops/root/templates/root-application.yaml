@@ -7,8 +7,11 @@ metadata:
   namespace: argocd
   annotations:
     # First wave: a new template.revision updates this Application before any child
-    # sync, so an unhealthy child cannot hold the upgrade back.
+    # sync, so an unhealthy child cannot hold the upgrade back. It is its own parent:
+    # waiting for its own health during its own sync would never end.
     argocd.argoproj.io/sync-wave: "-100"
+    argocd.argoproj.io/sync-options: SkipHealthCheck=true
+    argocd.argoproj.io/ignore-healthcheck: "true"
 spec:
   project: default
   sources:
