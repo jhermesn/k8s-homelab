@@ -100,15 +100,23 @@ data "aws_iam_policy_document" "etcd_backup" {
 }
 
 data "aws_iam_policy_document" "join_token_publisher" {
+  # PushSecret do ESO (gitops/platform/external-secrets/config/templates/join-token.yaml):
+  # cria/atualiza só este parâmetro, marcado com a tag managed-by=external-secrets.
   statement {
-    sid       = "PublishJoinCommand"
-    actions   = ["ssm:PutParameter"]
-    resources = ["${local.ssm_arn}/spot-worker/kubeadm-join-command"]
+    sid = "PushJoinToken"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:PutParameter",
+      "ssm:AddTagsToResource",
+      "ssm:ListTagsForResource",
+      "ssm:RemoveTagsFromResource",
+    ]
+    resources = ["${local.ssm_arn}/spot-worker/kubeadm-token"]
   }
 
   statement {
-    sid       = "EncryptSecureString"
-    actions   = ["kms:Encrypt", "kms:GenerateDataKey"]
+    sid       = "SecureStringWithCMK"
+    actions   = ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey"]
     resources = [var.kms_key_arn]
   }
 }

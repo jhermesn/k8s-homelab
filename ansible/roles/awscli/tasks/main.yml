@@ -1,6 +1,0 @@
----
-# Ubuntu não empacota mais awscli v2 em deb; snap oficial da AWS.
-- name: AWS CLI v2
-  community.general.snap:
-    name: aws-cli
-    classic: true

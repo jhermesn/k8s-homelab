@@ -1,39 +1,29 @@
 ---
+# O resto da identidade AWS é declarativo no GitOps (ServiceAccounts IRSA,
+# CronJob de backup do etcd, join token via ESO). Aqui só o que depende de
+# arquivos do host: chave de assinatura dos tokens e CA do cluster.
 - name: Publicar discovery OIDC no S3
   ansible.builtin.include_tasks: oidc-discovery.yml
 
-- name: ServiceAccounts de identidade dos jobs do host
-  ansible.builtin.template:
-    src: service-accounts.yaml.j2
-    dest: /etc/kubernetes/aws-identity-sa.yaml
-    owner: root
-    group: root
-    mode: "0644"
-  register: aws_identity_sa_file
+- name: Calcular hash da CA (kubeadm join --discovery-token-ca-cert-hash)
+  ansible.builtin.shell: |
+    set -o pipefail
+    openssl x509 -pubkey -noout -in /etc/kubernetes/pki/ca.crt \
+      | openssl pkey -pubin -outform der | sha256sum | cut -d' ' -f1
+  args:
+    executable: /bin/bash
+  register: aws_identity_ca_hash
+  changed_when: false
+  when: cfg.aws.spotWorkers.enabled | bool
 
-- name: Aplicar ServiceAccounts
-  ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf apply -f /etc/kubernetes/aws-identity-sa.yaml
-  register: aws_identity_sa_apply
-  changed_when: "'configured' in aws_identity_sa_apply.stdout or 'created' in aws_identity_sa_apply.stdout"
-
-- name: Helper de credenciais (web identity)
-  ansible.builtin.template:
-    src: k8s-aws-env.sh.j2
-    dest: /usr/local/lib/k8s-aws-env.sh
-    owner: root
-    group: root
-    mode: "0644"
-
-- name: Scripts e units dos jobs
-  ansible.builtin.include_tasks: job.yml
-  loop: "{{ aws_identity_jobs | selectattr('enabled') | list }}"
-  vars:
-    aws_identity_jobs:
-      - name: etcd-backup
-        description: Backup do etcd para o S3
-        calendar: "{{ etcd_backup_on_calendar }}"
-        enabled: true
-      - name: join-token-publisher
-        description: Publica kubeadm join no SSM
-        calendar: "{{ join_token_on_calendar }}"
-        enabled: "{{ cfg.aws.spotWorkers.enabled | bool }}"
+- name: Publicar hash da CA no SSM (não é segredo; fixa a identidade do API server)
+  community.aws.ssm_parameter:
+    name: "{{ aws_identity_ca_hash_param }}"
+    value: "sha256:{{ aws_identity_ca_hash.stdout }}"
+    string_type: String
+    overwrite_value: changed
+    description: Hash SPKI da CA do cluster para o kubeadm join dos workers Spot
+    region: "{{ cfg.aws.region }}"
+  delegate_to: localhost
+  become: false
+  when: cfg.aws.spotWorkers.enabled | bool

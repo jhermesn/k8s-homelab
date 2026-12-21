@@ -7,3 +7,5 @@ collections:
     version: 2.2.2
   - name: amazon.aws # lookup SSM + upload do discovery OIDC (roda no controller, requer boto3)
     version: 12.2.0
+  - name: community.aws # ssm_parameter (publica o hash da CA no controller)
+    version: 12.1.0

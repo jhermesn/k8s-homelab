@@ -1,8 +1,3 @@
 ---
-aws_identity_role_prefix: "arn:aws:iam::{{ cfg.aws.accountId }}:role/{{ cfg.cluster.name }}"
-aws_identity_namespace: kube-system
-# Backup diário do etcd + PKI do control plane para o S3.
-etcd_backup_on_calendar: "*-*-* 03:15:00"
-# Token de join do kubeadm expira (TTL); é republicado no SSM bem antes disso.
-join_token_ttl: 25h
-join_token_on_calendar: "*-*-* 00/12:00:00"
+# Onde o worker Spot busca o hash da CA para validar o discovery do kubeadm join.
+aws_identity_ca_hash_param: "{{ cfg.aws.ssmPrefix }}/spot-worker/kubeadm-ca-cert-hash"

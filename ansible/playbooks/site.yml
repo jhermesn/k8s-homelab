@@ -19,7 +19,6 @@
     - {role: containerd, tags: [containerd]}
     - {role: kubernetes, tags: [kubernetes]}
     - {role: tailscale, tags: [tailscale, kubeadm, aws_identity]}
-    - {role: awscli, tags: [awscli]}
     - {role: helm, tags: [helm]}
     - {role: kubeadm, tags: [kubeadm]}
     - {role: aws_identity, tags: [aws_identity]}

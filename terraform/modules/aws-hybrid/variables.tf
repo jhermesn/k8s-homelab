@@ -8,6 +8,11 @@ variable "kubernetes_version" {
   type        = string
 }
 
+variable "api_endpoint" {
+  description = "Host do API server alcançável pelos workers via tailnet (MagicDNS ou IP 100.x), sem porta"
+  type        = string
+}
+
 variable "ssm_prefix" {
   description = "Prefixo dos parâmetros SSM (ex.: /k8s-homelab)"
   type        = string

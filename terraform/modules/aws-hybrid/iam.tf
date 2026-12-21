@@ -13,7 +13,7 @@ resource "aws_iam_role" "spot_worker" {
   })
 }
 
-# Só os dois parâmetros do bootstrap do nó; nada de acesso ao resto do SSM.
+# Só os parâmetros do bootstrap do nó; nada de acesso ao resto do SSM.
 data "aws_iam_policy_document" "spot_worker" {
   count = local.workers
 
@@ -22,7 +22,8 @@ data "aws_iam_policy_document" "spot_worker" {
     actions = ["ssm:GetParameter"]
     resources = [
       aws_ssm_parameter.manual["spot-worker/tailscale-authkey"].arn,
-      aws_ssm_parameter.manual["spot-worker/kubeadm-join-command"].arn,
+      "${local.ssm_arn}/spot-worker/kubeadm-token",
+      "${local.ssm_arn}/spot-worker/kubeadm-ca-cert-hash",
     ]
   }
 
