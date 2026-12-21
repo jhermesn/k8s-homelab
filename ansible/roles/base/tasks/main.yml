@@ -42,11 +42,10 @@
   when: ansible_facts.swaptotal_mb | int > 0
   changed_when: true
 
-- name: Remover swap do fstab
-  ansible.builtin.replace:
-    path: /etc/fstab
-    regexp: '^([^#].*\sswap\s.*)$'
-    replace: '# \1'
+- name: Impedir swap no boot (fstab, swapfile e zram passam pelo swap.target)
+  ansible.builtin.systemd_service:
+    name: swap.target
+    masked: true
 
 - name: Perfil notebook
   ansible.builtin.include_tasks: laptop.yml

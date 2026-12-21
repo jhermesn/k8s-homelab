@@ -46,7 +46,7 @@
 - name: Deploy key do repo do site (SSM)
   ansible.builtin.set_fact:
     gitops_site_repo_key: "{{ lookup('amazon.aws.ssm_parameter', gitops_site_repo_key_param, region=cfg.aws.region) }}"
-  when: cfg.site.repoURL is match('^(git@|ssh://)')
+  when: cfg.site.repoURL.startswith(('git@', 'ssh://'))
   no_log: true
   delegate_to: localhost
   become: false

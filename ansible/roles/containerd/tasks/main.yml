@@ -12,17 +12,18 @@
     group: root
     mode: "0755"
 
-- name: Gerar config default
-  ansible.builtin.shell: containerd config default > /etc/containerd/config.toml
-  args:
-    creates: /etc/containerd/config.toml
-  notify: Restart containerd
+# containerd 2.x completa o resto com os próprios defaults.
+- name: Config do containerd (cgroup driver systemd, igual ao kubelet)
+  ansible.builtin.copy:
+    dest: /etc/containerd/config.toml
+    content: |
+      version = 3
 
-- name: Cgroup driver systemd (igual ao kubelet)
-  ansible.builtin.replace:
-    path: /etc/containerd/config.toml
-    regexp: 'SystemdCgroup = false'
-    replace: 'SystemdCgroup = true'
+      [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+        SystemdCgroup = true
+    owner: root
+    group: root
+    mode: "0644"
   notify: Restart containerd
 
 - name: Configurar crictl para o containerd

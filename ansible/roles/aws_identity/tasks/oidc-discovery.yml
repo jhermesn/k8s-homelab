@@ -11,7 +11,7 @@
 - name: Enviar para o bucket OIDC
   amazon.aws.s3_object:
     bucket: "{{ cfg.aws.oidcBucket }}"
-    object: "{{ item.item | regex_replace('^/', '') }}"
+    object: "{{ item.item[1:] }}"
     content: "{{ item.stdout }}"
     mode: put
     overwrite: different

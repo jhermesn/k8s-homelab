@@ -34,8 +34,12 @@ sysctl --system >/dev/null
 apt-get update -q
 apt-get install -y -q containerd apt-transport-https ca-certificates curl gpg
 mkdir -p /etc/containerd
-containerd config default > /etc/containerd/config.toml
-sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+cat > /etc/containerd/config.toml <<'TOML'
+version = 3
+
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runc.options]
+  SystemdCgroup = true
+TOML
 systemctl restart containerd
 
 install -d -m 0755 /etc/apt/keyrings

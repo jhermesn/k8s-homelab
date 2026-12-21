@@ -6,11 +6,24 @@
     masked: true
   loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
 
+- name: Diretório de drop-ins do logind
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Ignorar fechamento da tampa
-  ansible.builtin.lineinfile:
-    path: /etc/systemd/logind.conf
-    regexp: '^#?HandleLidSwitch='
-    line: HandleLidSwitch=ignore
+  ansible.builtin.copy:
+    dest: /etc/systemd/logind.conf.d/10-lid.conf
+    content: |
+      [Login]
+      HandleLidSwitch=ignore
+      HandleLidSwitchExternalPower=ignore
+    owner: root
+    group: root
+    mode: "0644"
   notify: Restart logind
 
 - name: Ferramentas de CPU (cpupower)
@@ -56,30 +69,9 @@
 
 # Root em LUKS: o crash kernel não destrava o disco sem senha e o nó fica
 # preso no initramfs em vez de reiniciar (kernel.panic=10 do kubelet).
-- name: Verificar kdump-tools
-  ansible.builtin.stat:
-    path: /lib/systemd/system/kdump-tools.service
-  register: base_kdump
-
-- name: Desabilitar kdump
-  ansible.builtin.systemd_service:
+- name: Remover kdump-tools (o purge leva junto o crashkernel= do grub)
+  ansible.builtin.apt:
     name: kdump-tools
-    enabled: false
-    state: stopped
-  when: base_kdump.stat.exists
-
-- name: Drop-ins do grub
-  ansible.builtin.find:
-    paths: /etc/default/grub.d
-    patterns: "*.cfg"
-  register: base_grub_dropins
-
-- name: Remover crashkernel= dos drop-ins do grub
-  ansible.builtin.replace:
-    path: "{{ item.path }}"
-    regexp: '^([^#].*crashkernel=.*)$'
-    replace: '#\1'
-  loop: "{{ base_grub_dropins.files }}"
-  loop_control:
-    label: "{{ item.path }}"
+    state: absent
+    purge: true
   notify: Update grub

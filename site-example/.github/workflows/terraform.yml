@@ -56,12 +56,14 @@ jobs:
 
       - name: Plan
         run: |
-          terraform plan -lock-timeout=5m -no-color -out=tfplan | tee plan.txt
+          terraform plan -lock-timeout=5m -no-color -out=tfplan
           {
-            echo "### terraform plan: ${{ matrix.stack }}"
+            echo "<details><summary>terraform plan: ${{ matrix.stack }}</summary>"
+            echo
             echo '```'
-            grep -E '^(Plan:|No changes|  # )' plan.txt || true
+            terraform show -no-color tfplan
             echo '```'
+            echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply
