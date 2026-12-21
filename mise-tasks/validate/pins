@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Every pinned upstream chart and image digest still resolves"
+set -euo pipefail
+
+echo "# charts in gitops/root/values.yaml"
+yq '.components[] | select(.chart) | [.chart.repo, .chart.name, .chart.version] | @tsv' gitops/root/values.yaml |
+  while IFS=$'\t' read -r repo name version; do
+    case "$repo" in
+      *://*) helm show chart "$name" --repo "$repo" --version "$version" >/dev/null ;;
+      *) helm show chart "oci://$repo/$name" --version "$version" >/dev/null ;;
+    esac
+    echo "ok $name $version"
+  done
+
+echo "# images in gitops/*/*/config/values.yaml"
+yq -N '.images[]? | [.repository, .tag, .digest] | @tsv' gitops/*/*/config/values.yaml |
+  while IFS=$'\t' read -r repository tag digest; do
+    actual="$(crane digest "$repository:$tag")"
+    [ "$actual" = "$digest" ] || { echo "digest mismatch for $repository:$tag: pinned $digest, registry $actual"; exit 1; }
+    echo "ok $repository:$tag"
+  done
