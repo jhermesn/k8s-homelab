@@ -1,0 +1,11 @@
+# Pinned by tag and digest; Renovate updates both.
+images:
+  kubectl:
+    # Same minor as the cluster.
+    repository: registry.k8s.io/kubectl
+    tag: v1.36.8
+    digest: sha256:77966e0fd3e051675279e947dd669df39ed9875f46ca4a0320a99e0d20c5f7e3
+  awsCli:
+    repository: amazon/aws-cli
+    tag: 2.44.5
+    digest: sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835
