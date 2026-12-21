@@ -15,6 +15,9 @@ backstage:
     limits: {memory: 1Gi}
   podSecurityContext:
     runAsNonRoot: true
+    # The image sets USER node (a name); the kubelet needs the numeric UID of node:node.
+    runAsUser: 1000
+    runAsGroup: 1000
     seccompProfile: {type: RuntimeDefault}
   containerSecurityContext:
     allowPrivilegeEscalation: false
