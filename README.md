@@ -213,4 +213,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Run `mise run
 
 ## License
 
-[MIT](LICENSE). The logo and the concept icons in the diagrams come from [Lucide](https://lucide.dev) ([ISC license](docs/assets/LICENSE-lucide.txt)); product logos come from [Simple Icons](https://simpleicons.org) ([CC0](docs/assets/LICENSE-simple-icons.md)) and are trademarks of their owners.
+[MIT](LICENSE). The logo and the concept icons in the diagrams come from [Lucide](https://lucide.dev) ([ISC license](docs/assets/LICENSE-lucide.txt)); product logos come from [Simple Icons](https://simpleicons.org) ([CC0](docs/assets/LICENSE-simple-icons.md)); AWS service icons are the official [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) from the draw.io library. All logos are trademarks of their owners.
