@@ -9,7 +9,7 @@ variable "kubernetes_version" {
 }
 
 variable "api_endpoint" {
-  description = "API server host reachable by workers over the tailnet (MagicDNS or 100.x IP), without a port"
+  description = "API server host reachable by workers over the tailnet (Tailscale 100.x IP), without a port"
   type        = string
 }
 
