@@ -1,5 +1,5 @@
 # Plan on pull requests (read-only role); apply on pushes to main (apply role, only in
-# the "production" environment: configure required reviewers there).
+# the "production" environment, which the role's trust policy requires).
 # Repository variables (Settings > Secrets and variables > Actions > Variables):
 #   AWS_REGION, TF_STATE_BUCKET, AWS_ROLE_ARN_PLAN, AWS_ROLE_ARN_APPLY
 # No GitHub secrets: credentials use OIDC; the Cloudflare stack reads its token from SSM.

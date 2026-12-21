@@ -45,6 +45,25 @@ shred -u ./site-deploy-key
 ESO rereads parameters according to each `ExternalSecret`'s `refreshInterval` (1 h). To force a refresh:
 `kubectl annotate externalsecret -n <ns> <name> force-sync=$(date +%s) --overwrite`.
 
+## Application secrets
+
+An app in `<site>/apps/<name>/` reads its secrets from `<prefix>/apps/<name>/`. Create the parameter with
+`--key-id alias/<cluster>`, then reference it:
+
+```yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: <name>
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-ssm}
+  target: {name: <name>}
+  data:
+    - secretKey: API_KEY
+      remoteRef: {key: <prefix>/apps/<name>/api-key}
+```
+
 ## Notes
 
 - **Rotate the Spot join token now** with `kubectl create job -n kube-system --from=cronjob/join-token join-token-manual`.
