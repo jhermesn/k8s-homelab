@@ -5,6 +5,9 @@ base_packages:
   - curl
   - gpg
   - jq
+  # Bibliotecas dos módulos kubernetes.core e community.crypto.
+  - python3-cryptography
+  - python3-kubernetes
   - unattended-upgrades
 base_full_upgrade: false
 timezone: Etc/UTC

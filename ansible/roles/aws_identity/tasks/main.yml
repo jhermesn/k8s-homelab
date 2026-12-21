@@ -5,21 +5,17 @@
 - name: Publicar discovery OIDC no S3
   ansible.builtin.include_tasks: oidc-discovery.yml
 
-- name: Calcular hash da CA (kubeadm join --discovery-token-ca-cert-hash)
-  ansible.builtin.shell: |
-    set -o pipefail
-    openssl x509 -pubkey -noout -in /etc/kubernetes/pki/ca.crt \
-      | openssl pkey -pubin -outform der | sha256sum | cut -d' ' -f1
-  args:
-    executable: /bin/bash
-  register: aws_identity_ca_hash
-  changed_when: false
+# kubeadm join --discovery-token-ca-cert-hash = SHA-256 do SubjectPublicKeyInfo da CA.
+- name: Ler a CA do cluster
+  community.crypto.x509_certificate_info:
+    path: /etc/kubernetes/pki/ca.crt
+  register: aws_identity_ca
   when: cfg.aws.spotWorkers.enabled | bool
 
 - name: Publicar hash da CA no SSM (não é segredo; fixa a identidade do API server)
   community.aws.ssm_parameter:
     name: "{{ aws_identity_ca_hash_param }}"
-    value: "sha256:{{ aws_identity_ca_hash.stdout }}"
+    value: "sha256:{{ aws_identity_ca.public_key_fingerprints.sha256 | replace(':', '') }}"
     string_type: String
     overwrite_value: changed
     description: Hash SPKI da CA do cluster para o kubeadm join dos workers Spot
