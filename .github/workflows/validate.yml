@@ -1,0 +1,123 @@
+# Validação do template sem scripts próprios: só ferramentas pinadas.
+# O render dos charts upstream com os nossos values fica com o Argo CD
+# (erro de values vira ComparisonError e nada é aplicado no cluster).
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBE_VERSION: "1.36.0"
+  # renovate: datasource=github-releases depName=yannh/kubeconform
+  KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
+  KUSTOMIZE_VERSION: v5.8.3
+  KUSTOMIZE_SHA256: cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61
+
+jobs:
+  gitops:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: kubeconform + kustomize
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo kc.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo kz.tgz "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          printf '%s  kc.tgz\n%s  kz.tgz\n' "$KUBECONFORM_SHA256" "$KUSTOMIZE_SHA256" | sha256sum -c -
+          tar xzf kc.tgz kubeconform && tar xzf kz.tgz kustomize
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          echo "KC=kubeconform -strict -summary -kubernetes-version ${KUBE_VERSION} -schema-location default -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json -ignore-missing-schemas" >> "$GITHUB_ENV"
+
+      - name: Chart raiz (defaults e tudo ligado)
+        run: |
+          helm template root gitops/root -f site-example/cluster-config.yaml | $KC
+          helm template root gitops/root -f site-example/cluster-config.yaml \
+            -f gitops/root/ci/everything-on-values.yaml | tee "$RUNNER_TEMP/root.yaml" | $KC
+
+      - name: Charts locais (config/) com os values que o Argo CD passa
+        run: |
+          yq 'select(.kind == "Application" and .metadata.name == "gateway") | .spec.sources[] | select(.path == "*/config") | .helm.valuesObject' \
+            "$RUNNER_TEMP/root.yaml" > "$RUNNER_TEMP/site-values.yaml"
+          for c in gitops/*/*/config; do
+            helm template "$(basename "$(dirname "$c")")" "$c" -f "$RUNNER_TEMP/site-values.yaml"
+          done | $KC
+
+      - name: Kustomizations (manifests/)
+        run: for k in gitops/*/*/manifests; do kustomize build "$k"; echo ---; done | $KC
+
+      - name: Apps do site de exemplo
+        run: $KC site-example/apps
+
+  yaml:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install yamllint==1.38.0
+      - run: yamllint --strict .
+
+  terraform:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [state-bootstrap, aws-hybrid, cloudflare-tunnel]
+    defaults:
+      run:
+        working-directory: terraform/modules/${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - run: terraform fmt -check -recursive "$GITHUB_WORKSPACE"
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - run: tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: tflint --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+  ansible:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ansible
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install ansible-core==2.22.1 ansible-lint==26.11.1 boto3==1.45.5
+      - run: ansible-galaxy collection install -r requirements.yml -p .collections
+      - run: ansible-playbook -i ../site-example/ansible/inventory.yml playbooks/site.yml playbooks/bootstrap-gitops.yml --syntax-check
+      - run: ansible-lint
