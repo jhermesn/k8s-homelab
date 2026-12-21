@@ -2,7 +2,6 @@
 *.tfstate
 *.tfstate.*
 tfplan
-plan.txt
 *.tfvars
 !*.tfvars.example
 .collections/

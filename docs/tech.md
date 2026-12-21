@@ -11,7 +11,7 @@
 ## Tool versions
 
 - Binaries (helm, kubeconform, kustomize, yq, crane, terraform, tflint, uv) are pinned in `mise.toml`, with checksums in `mise.lock`.
-- Python tools (ansible-core, ansible-lint, boto3, yamllint) are pinned in `pyproject.toml` and locked in `uv.lock`. `mise install` runs `uv sync`.
+- Python tools (ansible-core, ansible-lint, boto3, Copier, yamllint) are pinned in `pyproject.toml` and locked in `uv.lock`. `mise install` runs `uv sync`.
 
 ## Validation
 
@@ -20,7 +20,7 @@
 | Task | Checks |
 |---|---|
 | `validate:yaml` | yamllint, strict |
-| `validate:gitops` | Renders the root chart, the local charts and the kustomizations, then kubeconform |
+| `validate:gitops` | Renders a site with Copier's default answers, then the root chart, the local charts and the kustomizations, and runs kubeconform |
 | `validate:pins` | Every upstream chart version and image digest still resolves |
 | `validate:terraform` | fmt, validate and tflint for each module |
 | `validate:ansible` | Playbook syntax check and ansible-lint (production profile) |

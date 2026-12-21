@@ -63,7 +63,7 @@ spec:
   parentRefs:
     - name: cilium-gateway
       namespace: gateway
-  hostnames: ["hello.example.com"] # Also set cloudflare.hostnames.hello in cluster-config.yaml
+  hostnames: ["hello.{{ domain }}"] # Also set cloudflare.hostnames.hello in cluster-config.yaml
   rules:
     - backendRefs:
         - name: hello

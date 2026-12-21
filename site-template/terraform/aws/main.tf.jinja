@@ -34,7 +34,7 @@ data "aws_kms_alias" "cluster" {
 }
 
 module "aws" {
-  source = "git::https://github.com/<OWNER>/k8s-homelab.git//terraform/modules/aws-hybrid?ref=main"
+  source = "git::{{ template_repo }}//terraform/modules/aws-hybrid?ref={{ _commit }}"
 
   cluster_name               = local.cfg.cluster.name
   kubernetes_version         = local.cfg.cluster.kubernetesVersion

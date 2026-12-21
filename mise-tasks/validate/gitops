@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE depends=["site:render"]
 #MISE description="Render root and config charts and Kustomize builds; validate with kubeconform"
 # Argo CD renders upstream charts with these values; a values error becomes
 # a ComparisonError and prevents the resources from being applied.
@@ -13,8 +14,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 echo "# root chart: defaults and all components enabled"
-helm template root gitops/root -f site-example/cluster-config.yaml | kc
-helm template root gitops/root -f site-example/cluster-config.yaml \
+helm template root gitops/root -f .site-render/cluster-config.yaml | kc
+helm template root gitops/root -f .site-render/cluster-config.yaml \
   -f gitops/root/ci/everything-on-values.yaml | tee "$tmp/root.yaml" | kc
 
 echo "# local config charts with values passed by Argo CD"
@@ -26,4 +27,4 @@ done | kc
 
 echo "# Kustomize manifests and example site apps"
 for k in gitops/*/*/manifests; do kustomize build "$k"; echo ---; done | kc
-kc site-example/apps
+kc .site-render/apps

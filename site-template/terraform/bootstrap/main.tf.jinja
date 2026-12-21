@@ -21,20 +21,14 @@ provider "aws" {
 }
 
 module "bootstrap" {
-  source = "git::https://github.com/<OWNER>/k8s-homelab.git//terraform/modules/state-bootstrap?ref=main"
+  source = "git::{{ template_repo }}//terraform/modules/state-bootstrap?ref={{ _commit }}"
 
   name_prefix           = local.cfg.cluster.name
-  state_bucket_name     = "<UNIQUE_PREFIX>-k8s-tfstate"
-  github_repository     = "<OWNER>/homelab-site"
+  state_bucket_name     = "{{ bucket_prefix }}-k8s-tfstate"
+  github_repository     = "{{ github_owner }}/{{ site_repo_name }}"
   ssm_prefix            = local.cfg.aws.ssmPrefix
-  managed_bucket_prefix = "<UNIQUE_PREFIX>-k8s-"
+  managed_bucket_prefix = "{{ bucket_prefix }}-k8s-"
 }
-
-# Migrating from the old layout (resources in the terraform/bootstrap root)? Uncomment:
-# moved {
-#   from = aws_s3_bucket.state
-#   to   = module.bootstrap.aws_s3_bucket.state
-# }
 
 output "bootstrap" {
   value = module.bootstrap

@@ -5,5 +5,5 @@ all:
       hosts:
         homelab:
           # Run first over the LAN; after `tailscale up` and ssh_only_via_tailscale=true, use the tailnet.
-          ansible_host: 192.0.2.10
-          ansible_user: <USER>
+          ansible_host: {{ node_address }}
+          ansible_user: {{ node_user }}

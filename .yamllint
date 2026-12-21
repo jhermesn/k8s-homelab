@@ -3,6 +3,7 @@ ignore: |
   ansible/.collections/
   ansible/.ansible/
   .venv/
+  .site-render/
   .cache/
   **/templates/**
   gitops/root/templates/
