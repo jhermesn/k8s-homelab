@@ -1,3 +1,5 @@
 ---
-# Restrict SSH to the tailnet after validating `tailscale up` in a second session.
+# false: SSH is open on every interface, which the first run needs because Tailscale is not up yet.
+# true: SSH only on tailscale0. Turn it on after `tailscale up` works and SSH over the
+# tailnet succeeds in a second session; turning it on earlier locks you out.
 ssh_only_via_tailscale: false
