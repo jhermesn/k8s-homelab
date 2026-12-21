@@ -12,12 +12,6 @@
     - {direction: incoming, policy: deny}
     - {direction: outgoing, policy: allow}
 
-- name: Allow SSH over the LAN unless ssh_only_via_tailscale is enabled
-  community.general.ufw:
-    rule: "{{ 'delete' if ssh_only_via_tailscale | bool else 'allow' }}"
-    name: OpenSSH
-  failed_when: false
-
 - name: Allow SSH over the tailnet
   community.general.ufw:
     rule: allow
@@ -25,6 +19,13 @@
     direction: in
     port: "22"
     proto: tcp
+
+# Runs after the tailnet rule so removing the LAN rule never leaves SSH closed.
+- name: Allow SSH on every interface until it is restricted to the tailnet
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+    delete: "{{ ssh_only_via_tailscale | bool }}"
 
 # Allow only the ports tailnet nodes (Spot workers) need on the control plane.
 # etcd, scheduler, and controller-manager listen on 127.0.0.1.
