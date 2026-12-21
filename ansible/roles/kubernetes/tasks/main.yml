@@ -22,7 +22,7 @@
     mode: "0644"
   register: k8s_repo
 
-# Install packages only when absent. Version upgrades use kubeadm upgrade plan/apply.
+# Install packages only when absent. Version upgrades go through playbooks/upgrade.yml.
 - name: Check installed packages
   ansible.builtin.package_facts:
 
