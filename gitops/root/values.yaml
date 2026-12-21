@@ -256,9 +256,9 @@ components:
     namespace: istio-system
     psa: privileged
     chart:
-      repo: https://istio-release.storage.googleapis.com/charts
+      repo: https://blob.istio.io/istio-release/charts
       name: base
-      # renovate: datasource=helm depName=base registryUrl=https://istio-release.storage.googleapis.com/charts
+      # renovate: datasource=helm depName=base registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   istiod:
@@ -269,9 +269,9 @@ components:
     namespace: istio-system
     psa: privileged
     chart:
-      repo: https://istio-release.storage.googleapis.com/charts
+      repo: https://blob.istio.io/istio-release/charts
       name: istiod
-      # renovate: datasource=helm depName=istiod registryUrl=https://istio-release.storage.googleapis.com/charts
+      # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   istioCni:
@@ -282,9 +282,9 @@ components:
     namespace: istio-system
     psa: privileged
     chart:
-      repo: https://istio-release.storage.googleapis.com/charts
+      repo: https://blob.istio.io/istio-release/charts
       name: cni
-      # renovate: datasource=helm depName=cni registryUrl=https://istio-release.storage.googleapis.com/charts
+      # renovate: datasource=helm depName=cni registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   ztunnel:
@@ -295,9 +295,9 @@ components:
     namespace: istio-system
     psa: privileged
     chart:
-      repo: https://istio-release.storage.googleapis.com/charts
+      repo: https://blob.istio.io/istio-release/charts
       name: ztunnel
-      # renovate: datasource=helm depName=ztunnel registryUrl=https://istio-release.storage.googleapis.com/charts
+      # renovate: datasource=helm depName=ztunnel registryUrl=https://blob.istio.io/istio-release/charts
       version: 1.32.2
 
   backstage:
