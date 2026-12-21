@@ -14,6 +14,7 @@ kubeconfig.yaml
 terraform/backend.hcl
 .collections/
 .ansible/
+.venv/
 
 # lock files só nos root modules do site (módulos não pinam provider)
 terraform/modules/**/.terraform.lock.hcl

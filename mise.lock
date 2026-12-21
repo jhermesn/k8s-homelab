@@ -129,22 +129,6 @@ checksum_source = "mise-versions"
 url = "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_windows_amd64.zip"
 url_api = "https://api.github.com/repos/kubernetes-sigs/kustomize/releases/assets/621661357"
 
-[[tools."pipx:ansible-core"]]
-version = "2.22.1"
-backend = "pipx:ansible-core"
-specifiers = ["2.22.1"]
-
-[tools."pipx:ansible-core".options]
-uvx_args = "--with boto3==1.45.5"
-
-[[tools."pipx:ansible-lint"]]
-version = "26.11.1"
-backend = "pipx:ansible-lint"
-specifiers = ["26.11.1"]
-
-[tools."pipx:ansible-lint".options]
-uvx_args = "--with ansible-core==2.22.1 --with boto3==1.45.5"
-
 [[tools.terraform]]
 version = "1.17.3"
 backend = "aqua:hashicorp/terraform"
@@ -271,12 +255,6 @@ checksum = "sha256:4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e
 url = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258082"
 provenance = "github-attestations"
-
-[[tools.yamllint]]
-version = "1.38.0"
-backend = "pypi:yamllint"
-specifiers = ["1.38.0"]
-uv = { path = ".mise/locks/yamllint/1.38.0", digest = "sha256:1a054195c6cf676c4cb56e5cf60bd2925ce58556d21bbd5ccac6650462eb19d7" }
 
 [[tools.yq]]
 version = "4.55.1"
