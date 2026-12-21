@@ -48,7 +48,7 @@ ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml \
 ansible-playbook -i <site>/ansible/inventory.yml playbooks/bootstrap-gitops.yml
 ```
 
-With no running control plane, the playbook also restores the PKI. IRSA keeps working without touching IAM, because `sa.key` comes back with the PKI and the JWKS does not change; Secrets stay readable because the `EncryptionConfiguration` key is read again from SSM. Without the PKI the cluster is new: run `site.yml` normally and the `aws_identity` role republishes OIDC discovery and the CA hash.
+With no running control plane, the playbook also restores the PKI. IRSA keeps working without touching IAM, because `sa.key` comes back with the PKI and the JWKS does not change; Secrets stay readable because the `EncryptionConfiguration` key is read again from SSM. Without the PKI the cluster is new: run `site.yml` normally and the `aws_identity` role republishes the JWKS and the CA hash.
 
 ## Validation
 

@@ -1,7 +1,9 @@
 # IRSA outside EKS: kube-apiserver signs ServiceAccount tokens with
 # iss = this bucket URL. AWS fetches /.well-known/openid-configuration and
 # /openid/v1/jwks here to validate tokens for AssumeRoleWithWebIdentity.
-# Ansible (aws_identity role) publishes these documents from the API server.
+# Terraform publishes the static discovery document, which IAM reads when it creates
+# the provider. Ansible (aws_identity role) publishes the JWKS, because the signing
+# key only exists after kubeadm init.
 #
 # Requirement: account-level Block Public Access must allow public bucket policies
 # (only this bucket is exempt, and only for two objects).
@@ -10,7 +12,7 @@ module "oidc" {
   version = "5.18.0"
 
   # checkov:skip=CKV_AWS_18: Access logs for two static public documents do not justify another bucket.
-  # checkov:skip=CKV_AWS_144: No cross-region disaster recovery requirement; Ansible republishes the documents.
+  # checkov:skip=CKV_AWS_144: No cross-region disaster recovery requirement; Terraform and Ansible republish the documents.
   # checkov:skip=CKV2_AWS_62: No event consumer is configured.
   # checkov:skip=CKV_AWS_145: Public objects keep S3's default SSE-S3; anonymous reads cannot decrypt KMS data.
   # checkov:skip=CKV2_AWS_61: No lifecycle rule is needed for two overwritten objects.
@@ -46,9 +48,25 @@ locals {
   oidc_issuer_host = "${var.oidc_bucket_name}.s3.${local.region}.amazonaws.com"
 }
 
+resource "aws_s3_object" "openid_configuration" {
+  bucket       = module.oidc.s3_bucket_id
+  key          = ".well-known/openid-configuration"
+  content_type = "application/json"
+  content = jsonencode({
+    issuer                                = "https://${local.oidc_issuer_host}"
+    jwks_uri                              = "https://${local.oidc_issuer_host}/openid/v1/jwks"
+    response_types_supported              = ["id_token"]
+    subject_types_supported               = ["public"]
+    id_token_signing_alg_values_supported = ["RS256"]
+  })
+}
+
 # No thumbprint is needed: AWS validates the trusted CA chain used by S3.
 resource "aws_iam_openid_connect_provider" "cluster" {
   url            = "https://${local.oidc_issuer_host}"
   client_id_list = ["sts.amazonaws.com"]
   tags           = local.tags
+
+  # IAM fetches the discovery document through the public bucket policy.
+  depends_on = [module.oidc, aws_s3_object.openid_configuration]
 }
