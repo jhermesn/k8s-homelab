@@ -16,6 +16,9 @@ uv = "0.14.0"
 
 [env]
 KUBE_VERSION = "1.36.0"
+# Ansible forks workers; on a macOS controller, boto3 in a forked worker trips
+# Objective-C fork safety and the worker dies. No effect on Linux.
+OBJC_DISABLE_INITIALIZE_FORK_SAFETY = "YES"
 # Python tools (Ansible, ansible-lint, yamllint) come from pyproject.toml + uv.lock.
 _.path = [".venv/bin"]
 
