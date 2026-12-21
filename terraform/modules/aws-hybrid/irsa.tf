@@ -1,0 +1,114 @@
+# Uma role por ServiceAccount, mesmo padrão do IRSA no EKS:
+# trust = OIDC provider do cluster + sub "system:serviceaccount:<ns>:<sa>".
+locals {
+  irsa = merge(
+    {
+      external-secrets = {
+        namespace       = "external-secrets"
+        service_account = "ssm-reader"
+        policy          = data.aws_iam_policy_document.external_secrets.json
+      }
+      etcd-backup = {
+        namespace       = "kube-system"
+        service_account = "etcd-backup"
+        policy          = data.aws_iam_policy_document.etcd_backup.json
+      }
+    },
+    var.spot_workers.enabled ? {
+      cluster-autoscaler = {
+        namespace       = "kube-system"
+        service_account = "cluster-autoscaler"
+        policy          = data.aws_iam_policy_document.cluster_autoscaler[0].json
+      }
+      join-token-publisher = {
+        namespace       = "kube-system"
+        service_account = "join-token-publisher"
+        policy          = data.aws_iam_policy_document.join_token_publisher.json
+      }
+    } : {}
+  )
+}
+
+data "aws_iam_policy_document" "irsa_trust" {
+  for_each = local.irsa
+
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.cluster.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.oidc_issuer_host}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.oidc_issuer_host}:sub"
+      values   = ["system:serviceaccount:${each.value.namespace}:${each.value.service_account}"]
+    }
+  }
+}
+
+resource "aws_iam_role" "irsa" {
+  for_each           = local.irsa
+  name               = "${var.cluster_name}-${each.key}"
+  assume_role_policy = data.aws_iam_policy_document.irsa_trust[each.key].json
+  tags               = local.tags
+}
+
+resource "aws_iam_role_policy" "irsa" {
+  for_each = local.irsa
+  name     = each.key
+  role     = aws_iam_role.irsa[each.key].id
+  policy   = each.value.policy
+}
+
+# ---- policies (least privilege)
+data "aws_iam_policy_document" "external_secrets" {
+  statement {
+    sid       = "ReadClusterParams"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:DescribeParameters"]
+    resources = ["${local.ssm_arn}/*"]
+  }
+
+  statement {
+    sid       = "DecryptSecureString"
+    actions   = ["kms:Decrypt"]
+    resources = [var.kms_key_arn]
+  }
+}
+
+data "aws_iam_policy_document" "etcd_backup" {
+  # Só escrita: o host comprometido não lê nem apaga backups antigos (versionamento + sem DeleteObject).
+  statement {
+    sid       = "PutSnapshots"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.etcd_backup.arn}/etcd/*"]
+  }
+
+  statement {
+    sid       = "EncryptWithCMK"
+    actions   = ["kms:GenerateDataKey", "kms:Encrypt"]
+    resources = [var.kms_key_arn]
+  }
+}
+
+data "aws_iam_policy_document" "join_token_publisher" {
+  statement {
+    sid       = "PublishJoinCommand"
+    actions   = ["ssm:PutParameter"]
+    resources = ["${local.ssm_arn}/spot-worker/kubeadm-join-command"]
+  }
+
+  statement {
+    sid       = "EncryptSecureString"
+    actions   = ["kms:Encrypt", "kms:GenerateDataKey"]
+    resources = [var.kms_key_arn]
+  }
+}

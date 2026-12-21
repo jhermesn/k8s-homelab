@@ -1,3 +1,7 @@
+locals {
+  workers = var.spot_workers.enabled ? 1 : 0
+}
+
 data "aws_availability_zones" "available" {
   state = "available"
 }
@@ -6,57 +10,62 @@ data "aws_availability_zones" "available" {
 # que o próprio worker que protegem, SG já nega toda entrada, nada a
 # investigar numa única instância Spot sem ingress.
 resource "aws_vpc" "this" {
+  count                = local.workers
   cidr_block           = "10.60.0.0/16"
   enable_dns_support   = true
   enable_dns_hostnames = true
-  tags                 = { Name = "k8s-spot-worker" }
+  tags                 = merge(local.tags, { Name = "${var.cluster_name}-spot" })
 }
 
 resource "aws_default_security_group" "this" {
-  vpc_id = aws_vpc.this.id
+  count  = local.workers
+  vpc_id = aws_vpc.this[0].id
   # Sem regras de propósito, ninguém deve usar o default SG, tudo (launch
-  # template do worker) usa aws_security_group.spot_worker explicitamente.
+  # template do worker) usa aws_security_group.spot_worker[0] explicitamente.
 }
 
 resource "aws_internet_gateway" "this" {
-  vpc_id = aws_vpc.this.id
-  tags   = { Name = "k8s-spot-worker" }
+  count  = local.workers
+  vpc_id = aws_vpc.this[0].id
+  tags   = merge(local.tags, { Name = "${var.cluster_name}-spot" })
 }
 
 resource "aws_subnet" "public" {
-  count             = 2
-  vpc_id            = aws_vpc.this.id
-  cidr_block        = cidrsubnet(aws_vpc.this.cidr_block, 8, count.index)
+  count             = 2 * local.workers
+  vpc_id            = aws_vpc.this[0].id
+  cidr_block        = cidrsubnet(aws_vpc.this[0].cidr_block, 8, count.index)
   availability_zone = data.aws_availability_zones.available.names[count.index]
   # O IP público é atribuído só pela launch
   # template do worker Spot (network_interfaces), não por padrão a qualquer
   # instância que caia nessa subnet.
-  tags = { Name = "k8s-spot-worker-${count.index}" }
+  tags = merge(local.tags, { Name = "${var.cluster_name}-spot-${count.index}" })
 }
 
 resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.this.id
+  count  = local.workers
+  vpc_id = aws_vpc.this[0].id
 
   route {
     cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.this.id
+    gateway_id = aws_internet_gateway.this[0].id
   }
 
-  tags = { Name = "k8s-spot-worker" }
+  tags = merge(local.tags, { Name = "${var.cluster_name}-spot" })
 }
 
 resource "aws_route_table_association" "public" {
-  count          = 2
+  count          = 2 * local.workers
   subnet_id      = aws_subnet.public[count.index].id
-  route_table_id = aws_route_table.public.id
+  route_table_id = aws_route_table.public[0].id
 }
 
 # checkov:skip=CKV2_AWS_5: attachado via network_interfaces.security_groups
 # na launch template (asg.tf). O Checkov não traça a referência através do
 # mixed_instances_policy/launch_template aninhado do ASG.
 resource "aws_security_group" "spot_worker" {
-  name_prefix = "k8s-spot-worker-"
-  vpc_id      = aws_vpc.this.id
+  count       = local.workers
+  name_prefix = "${var.cluster_name}-spot-"
+  vpc_id      = aws_vpc.this[0].id
   description = "Worker Spot sem regra de entrada, so conecta outbound (Tailscale)"
 
   egress {
@@ -99,5 +108,5 @@ resource "aws_security_group" "spot_worker" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  tags = { Name = "k8s-spot-worker" }
+  tags = merge(local.tags, { Name = "${var.cluster_name}-spot" })
 }

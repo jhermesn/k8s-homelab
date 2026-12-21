@@ -53,6 +53,13 @@ cloudflare:
   # Quem passa pelo Zero Trust Access nas UIs (argocd, hubble, prometheus...).
   accessEmails:
     - you@example.com
+  # Subdomínios publicados no tunnel (o Gateway roteia por HTTPRoute).
+  # access: true = exige login no Zero Trust Access. Inclua aqui suas apps.
+  hostnames:
+    argocd: {access: true}
+    hubble: {access: true}
+    prometheus: {access: true}
+    hello: {access: false}
 
 grafanaCloud:
   enabled: false
