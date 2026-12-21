@@ -35,7 +35,7 @@ The playbook restores the snapshot into a new directory, stops etcd by moving it
 
 ### On a reinstalled node
 
-Use this when the disk failed or the machine was reinstalled. Keep the same hostname so the MagicDNS name in `cluster.apiEndpoint` still points to it.
+Use this when the disk failed or the machine was reinstalled. Give the reinstalled machine the same Tailscale IPv4 (admin console, Machines, Edit IP address) so `cluster.apiEndpoint` still points to it.
 
 ```sh
 ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml --tags tailscale

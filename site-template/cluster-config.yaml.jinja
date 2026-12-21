@@ -18,8 +18,8 @@ site:
 cluster:
   name: {{ cluster_name }}
   domain: {{ domain }}
-  # Tailscale MagicDNS name (or 100.x IP) for the control plane, reachable
-  # from the node and AWS Spot workers.
+  # Tailscale IPv4 (100.x) of the control plane, reachable from the node and Spot workers.
+  # Not the MagicDNS name: host-network pods (Cilium) resolve through the uplink DNS.
   apiEndpoint: {{ api_endpoint }}
   # For minor upgrades, see docs/runbooks/upgrade.md. Cilium must support the target minor.
   kubernetesVersion: "1.36.8"
