@@ -59,7 +59,11 @@ cloudflare:
     argocd: {access: true}
     hubble: {access: true}
     prometheus: {access: true}
+    alertmanager: {access: true}
     rollouts: {access: true}
+{%- if 'backstage' in addons %}
+    backstage: {access: true}
+{%- endif %}
     hello: {access: false}
 
 grafanaCloud:
