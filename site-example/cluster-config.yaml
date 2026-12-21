@@ -59,6 +59,7 @@ cloudflare:
     argocd: {access: true}
     hubble: {access: true}
     prometheus: {access: true}
+    rollouts: {access: true}
     hello: {access: false}
 
 grafanaCloud:
