@@ -112,7 +112,7 @@ KCNA cobre o conjunto. O roteiro de exercícios por certificação está em [doc
    ```
    Guarde o `terraform.tfstate` local fora do Git.
 3. **GitHub do site**:
-   - variáveis `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY`, `TF_STATE_BUCKET` e `SSM_PREFIX`, com os valores dos outputs do passo 2;
+   - variáveis `AWS_REGION`, `AWS_ROLE_ARN_PLAN`, `AWS_ROLE_ARN_APPLY` e `TF_STATE_BUCKET`, com os valores dos outputs do passo 2;
    - environment `production` com aprovação obrigatória.
 4. **Token da Cloudflare do Terraform** no SSM (ver [docs/secrets.md](docs/secrets.md)). Depois, abra um PR (o workflow faz o plan) e faça o merge (o workflow faz o apply de `aws` e `cloudflare`).
 5. **Segredos manuais** no SSM: [docs/secrets.md](docs/secrets.md).

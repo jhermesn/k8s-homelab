@@ -1,8 +1,8 @@
 # Plan no PR (role read-only), apply no push da main (role de apply, só no
 # environment "production": configure required reviewers nele).
 # Variáveis do repo (Settings > Secrets and variables > Actions > Variables):
-#   AWS_REGION, TF_STATE_BUCKET, AWS_ROLE_ARN_PLAN, AWS_ROLE_ARN_APPLY, SSM_PREFIX
-# Nenhum secret no GitHub: credenciais via OIDC e token da Cloudflare via SSM.
+#   AWS_REGION, TF_STATE_BUCKET, AWS_ROLE_ARN_PLAN, AWS_ROLE_ARN_APPLY
+# Nenhum secret no GitHub: credenciais via OIDC; o stack cloudflare lê o token do SSM.
 name: terraform
 
 on:
@@ -47,15 +47,6 @@ jobs:
         with:
           terraform_version: 1.17.3
           terraform_wrapper: false
-
-      - name: Token da Cloudflare (SSM)
-        if: matrix.stack == 'cloudflare'
-        run: |
-          token="$(aws ssm get-parameter --with-decryption \
-            --name "${{ vars.SSM_PREFIX }}/terraform/cloudflare-api-token" \
-            --query Parameter.Value --output text)"
-          echo "::add-mask::$token"
-          echo "CLOUDFLARE_API_TOKEN=$token" >> "$GITHUB_ENV"
 
       - name: Init
         run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}"

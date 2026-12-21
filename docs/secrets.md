@@ -10,7 +10,7 @@ O etcd guarda Secrets criptografados com secretbox (`EncryptionConfiguration`).
 
 | Parâmetro | Quem cria | Quem preenche | Consumidor |
 |---|---|---|---|
-| `<prefix>/terraform/cloudflare-api-token` | TF bootstrap (placeholder) | você | workflow Terraform do site |
+| `<prefix>/terraform/cloudflare-api-token` | TF bootstrap (placeholder) | você | stack Terraform `cloudflare` do site (ephemeral, fora do state) |
 | `<prefix>/cert-manager/cloudflare-api-token` | TF aws (placeholder) | você | cert-manager (DNS-01) |
 | `<prefix>/argocd/site-repo-ssh-key` | TF aws (placeholder) | você | `bootstrap-gitops.yml` → Secret `argocd/site-repo` (deploy key read-only) |
 | `<prefix>/grafana-cloud/token` | TF aws (placeholder) | você, se `grafanaCloud.enabled` | k8s-monitoring, OTel Collector |
