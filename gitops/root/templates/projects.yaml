@@ -8,7 +8,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
   description: Componentes de plataforma (cluster-admin, gerenciados pelo template)
-  sourceRepos: ["*"]
+  sourceRepos:
+    {{- include "root.sourceRepos" (dict "root" .Values "project" "platform") | nindent 4 }}
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"
@@ -25,7 +26,8 @@ metadata:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
   description: Labs de certificação opcionais (desligados por padrão)
-  sourceRepos: ["*"]
+  sourceRepos:
+    {{- include "root.sourceRepos" (dict "root" .Values "project" "labs") | nindent 4 }}
   destinations:
     - server: https://kubernetes.default.svc
       namespace: "*"

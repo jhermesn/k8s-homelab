@@ -13,6 +13,17 @@
 {{- if and $c.enabled (or (not $c.requires) (eq (include "root.lookup" (dict "root" .root "path" $c.requires)) "true")) -}}true{{- end -}}
 {{- end -}}
 
+{{/* Repos que um AppProject aceita: template, site e os charts dos seus componentes. */}}
+{{- define "root.sourceRepos" -}}
+{{- $repos := list .root.template.repoURL .root.site.repoURL -}}
+{{- range $c := .root.components -}}
+{{- if and $c.chart (eq ($c.project | default "platform") $.project) -}}
+{{- $repos = append $repos $c.chart.repo -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml (uniq $repos) -}}
+{{- end -}}
+
 {{/* ARN da role IRSA de um componente (criada pelo módulo terraform aws-hybrid). */}}
 {{- define "root.roleArn" -}}
 arn:aws:iam::{{ .root.aws.accountId }}:role/{{ .root.cluster.name }}-{{ .name }}
