@@ -1,5 +1,5 @@
 ---
-- name: Módulos persistentes
+- name: Persist kernel modules
   ansible.builtin.copy:
     dest: /etc/modules-load.d/k8s.conf
     content: |
@@ -9,15 +9,15 @@
     group: root
     mode: "0644"
 
-- name: Carregar módulos
+- name: Load kernel modules
   community.general.modprobe:
     name: "{{ item }}"
     state: present
   loop: [overlay, br_netfilter]
 
-# Valores exigidos pelo kubelet com protectKernelDefaults=true (CIS / CKS):
-# o kubelet recusa subir se não baterem, em vez de alterá-los sozinho.
-- name: Sysctl Kubernetes
+# With protectKernelDefaults=true, kubelet requires these values and refuses to
+# start if they differ instead of changing them. This supports CIS hardening.
+- name: Set Kubernetes sysctl values
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
@@ -39,11 +39,10 @@
       fs.inotify.max_user_instances: "8192"
       fs.inotify.max_user_watches: "524288"
 
-# Tailscale seta net.ipv4.conf.all.src_valid_mark=1, o que derruba as respostas
-# dos pods pro Envoy do Cilium Gateway no mesmo nó (503 "connection timeout",
-# cilium/cilium#48706, #47940). accept_local=1 nas veths lxc* contorna; o
-# default é herdado pelas veths criadas depois.
-- name: Workaround Cilium Gateway + Tailscale
+# Tailscale sets net.ipv4.conf.all.src_valid_mark=1, which can drop pod replies
+# to the local Cilium Gateway Envoy. accept_local=1 on lxc* veths avoids this;
+# new veths inherit the default.
+- name: Configure Cilium Gateway and Tailscale compatibility
   ansible.posix.sysctl:
     name: net.ipv4.conf.default.accept_local
     value: "1"

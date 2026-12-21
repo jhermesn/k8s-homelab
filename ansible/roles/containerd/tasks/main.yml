@@ -1,10 +1,10 @@
 ---
-- name: Instalar containerd (pacote da distro, recebe patches via unattended-upgrades)
+- name: Install containerd from the distribution package
   ansible.builtin.apt:
     name: containerd
     state: present
 
-- name: Diretório de configuração
+- name: Create the configuration directory
   ansible.builtin.file:
     path: /etc/containerd
     state: directory
@@ -12,8 +12,8 @@
     group: root
     mode: "0755"
 
-# containerd 2.x completa o resto com os próprios defaults.
-- name: Config do containerd (cgroup driver systemd, igual ao kubelet)
+# containerd 2.x supplies the remaining defaults.
+- name: Configure containerd to use the systemd cgroup driver
   ansible.builtin.copy:
     dest: /etc/containerd/config.toml
     content: |
@@ -26,7 +26,7 @@
     mode: "0644"
   notify: Restart containerd
 
-- name: Configurar crictl para o containerd
+- name: Configure crictl to use containerd
   ansible.builtin.copy:
     dest: /etc/crictl.yaml
     content: |
@@ -36,7 +36,7 @@
     group: root
     mode: "0644"
 
-- name: Habilitar containerd
+- name: Enable containerd
   ansible.builtin.systemd_service:
     name: containerd
     enabled: true

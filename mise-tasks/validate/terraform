@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="terraform fmt, validate e tflint em cada módulo"
+#MISE description="Run terraform fmt, validate, and tflint for each module"
 set -euo pipefail
 
 terraform fmt -check -recursive

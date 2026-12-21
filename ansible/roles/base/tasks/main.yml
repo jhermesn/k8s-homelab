@@ -1,33 +1,33 @@
 ---
-# python3-kubernetes >= 24.2 (exigido pelo kubernetes.core) só vem do apt a partir do 26.04.
-- name: Exigir Ubuntu 26.04 LTS ou mais novo
+# python3-kubernetes >= 24.2 (required by kubernetes.core) is available from apt starting with 26.04.
+- name: Require Ubuntu 26.04 LTS or later
   ansible.builtin.assert:
     that:
       - ansible_facts.distribution == 'Ubuntu'
       - ansible_facts.distribution_version is version('26.04', '>=')
-    fail_msg: "Suportado: Ubuntu >= 26.04 (encontrado {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }})"
+    fail_msg: "Supported: Ubuntu >= 26.04 (found {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }})"
     quiet: true
 
-- name: Atualizar cache do apt
+- name: Update the apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
 
-- name: Full upgrade (opcional, base_full_upgrade=true)
+- name: Run a full upgrade (optional, base_full_upgrade=true)
   ansible.builtin.apt:
     upgrade: full
   when: base_full_upgrade | bool
 
-- name: Pacotes base
+- name: Install base packages
   ansible.builtin.apt:
     name: "{{ base_packages }}"
     state: present
 
-- name: Timezone
+- name: Set the timezone
   community.general.timezone:
     name: "{{ timezone }}"
 
-- name: Unattended upgrades (patches de segurança automáticos)
+- name: Enable unattended security upgrades
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/20auto-upgrades
     content: |
@@ -37,16 +37,16 @@
     group: root
     mode: "0644"
 
-- name: Desabilitar swap agora (requisito do kubelet sem NodeSwap)
+- name: Disable swap now (required by kubelet without NodeSwap)
   ansible.builtin.command: swapoff -a
   when: ansible_facts.swaptotal_mb | int > 0
   changed_when: true
 
-- name: Impedir swap no boot (fstab, swapfile e zram passam pelo swap.target)
+- name: Disable swap at boot (fstab, swap files, and zram use swap.target)
   ansible.builtin.systemd_service:
     name: swap.target
     masked: true
 
-- name: Perfil notebook
+- name: Apply the laptop host profile
   ansible.builtin.include_tasks: laptop.yml
   when: host_profile_laptop | bool

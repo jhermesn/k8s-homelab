@@ -1,56 +1,56 @@
-# Segredos
+# Secrets
 
-Nenhum segredo vive no Git. Os valores ficam no **SSM Parameter Store** (Standard, `SecureString`
-com a CMK `alias/<cluster>`). O ESO os sincroniza para Secrets via IRSA (`ClusterSecretStore aws-ssm`).
-O etcd guarda Secrets criptografados com secretbox (`EncryptionConfiguration`).
+No secrets are stored in Git. Values live in **SSM Parameter Store** (Standard, `SecureString`
+with the CMK `alias/<cluster>`). ESO syncs them to Secrets via IRSA (`ClusterSecretStore aws-ssm`).
+etcd stores Secrets encrypted with secretbox (`EncryptionConfiguration`).
 
-`<prefix>` = `aws.ssmPrefix` do `cluster-config.yaml` (ex.: `/k8s-homelab`).
+`<prefix>` = `aws.ssmPrefix` in `cluster-config.yaml` (e.g. `/k8s-homelab`).
 
-## Parâmetros
+## Parameters
 
-| Parâmetro | Quem cria | Quem preenche | Consumidor |
+| Parameter | Created by | Populated by | Consumer |
 |---|---|---|---|
-| `<prefix>/terraform/cloudflare-api-token` | TF bootstrap (placeholder) | você | stack Terraform `cloudflare` do site (ephemeral, fora do state) |
-| `<prefix>/cert-manager/cloudflare-api-token` | TF aws (placeholder) | você | cert-manager (DNS-01) |
-| `<prefix>/argocd/site-repo-ssh-key` | TF aws (placeholder) | você | `bootstrap-gitops.yml` → Secret `argocd/site-repo` (deploy key read-only) |
-| `<prefix>/grafana-cloud/token` | TF aws (placeholder) | você, se `grafanaCloud.enabled` | k8s-monitoring, OTel Collector |
-| `<prefix>/spot-worker/tailscale-authkey` | TF aws (placeholder) | você, se `spotWorkers.enabled` | user data do worker Spot |
-| `<prefix>/cloudflared/tunnel-token` | TF cloudflare (valor real) | automático | cloudflared |
-| `<prefix>/kube-apiserver/encryption-key` | TF aws (`random_bytes`) | automático | Ansible → EncryptionConfiguration |
-| `<prefix>/spot-worker/kubeadm-token` | ESO `PushSecret` (rotaciona a cada 12 h) | automático | user data do worker Spot |
-| `<prefix>/spot-worker/kubeadm-ca-cert-hash` | Ansible (`String`, não é segredo) | automático | user data do worker Spot |
+| `<prefix>/terraform/cloudflare-api-token` | TF bootstrap (placeholder) | you | site Terraform `cloudflare` stack (ephemeral, outside state) |
+| `<prefix>/cert-manager/cloudflare-api-token` | TF aws (placeholder) | you | cert-manager (DNS-01) |
+| `<prefix>/argocd/site-repo-ssh-key` | TF aws (placeholder) | you | `bootstrap-gitops.yml` → Secret `argocd/site-repo` (read-only deploy key) |
+| `<prefix>/grafana-cloud/token` | TF aws (placeholder) | you, if `grafanaCloud.enabled` | k8s-monitoring, OTel Collector |
+| `<prefix>/spot-worker/tailscale-authkey` | TF aws (placeholder) | you, if `spotWorkers.enabled` | Spot worker user data |
+| `<prefix>/cloudflared/tunnel-token` | TF cloudflare (actual value) | automatic | cloudflared |
+| `<prefix>/kube-apiserver/encryption-key` | TF aws (`random_bytes`) | automatic | Ansible → EncryptionConfiguration |
+| `<prefix>/spot-worker/kubeadm-token` | ESO `PushSecret` (rotates every 12 h) | automatic | Spot worker user data |
+| `<prefix>/spot-worker/kubeadm-ca-cert-hash` | Ansible (`String`, not a secret) | automatic | Spot worker user data |
 
-Os placeholders nascem com `CHANGE_ME`, e o Terraform ignora mudanças de valor
-(`ignore_changes`). Por isso o valor real **nunca passa por tfvars nem pelo state**.
+Placeholders start with `CHANGE_ME`, and Terraform ignores value changes
+(`ignore_changes`). The actual value **never passes through tfvars or state**.
 
-## Preencher ou rotacionar
+## Populate or rotate
 
 ```sh
-# Lê o valor do stdin para não ficar no histórico do shell
+# Read from stdin to keep the value out of shell history
 read -rs VALUE && aws ssm put-parameter --overwrite --type SecureString \
   --name "<prefix>/cert-manager/cloudflare-api-token" --value "$VALUE"; unset VALUE
 ```
 
-Deploy key do repo do site, só leitura:
+Read-only deploy key for the site repository:
 
 ```sh
 ssh-keygen -t ed25519 -N '' -C argocd-homelab-site -f ./site-deploy-key
-# ./site-deploy-key.pub -> GitHub: Settings > Deploy keys (sem write access)
+# ./site-deploy-key.pub -> GitHub: Settings > Deploy keys (without write access)
 aws ssm put-parameter --overwrite --type SecureString \
   --name "<prefix>/argocd/site-repo-ssh-key" --value "file://./site-deploy-key"
 shred -u ./site-deploy-key
-# rotação: rode de novo playbooks/bootstrap-gitops.yml (idempotente)
+# After rotation, rerun playbooks/bootstrap-gitops.yml (idempotent)
 ```
 
-O ESO relê os parâmetros conforme o `refreshInterval` de cada `ExternalSecret` (1 h). Para forçar a leitura:
+ESO rereads parameters according to each `ExternalSecret`'s `refreshInterval` (1 h). To force a refresh:
 `kubectl annotate externalsecret -n <ns> <nome> force-sync=$(date +%s) --overwrite`.
 
-## Gotchas
+## Notes
 
-- **`spot-worker/kubeadm-token` não pode ser criado à mão.** O ESO só sobrescreve parâmetros que ele
-  mesmo criou (tag `managed-by=external-secrets`). Se ele já existir sem a tag, apague e deixe o
-  `PushSecret` recriar.
-- **Chave de criptografia do etcd.** Perder `kube-apiserver/encryption-key` torna ilegíveis os
-  Secrets de qualquer snapshot. Ela vive no state do Terraform (bucket com SSE-KMS) e no SSM.
-- **Authkey da Tailscale.** Prefira OAuth client secret (`tskey-client-*`, não expira). O user data
-  acrescenta `ephemeral=true&preauthorized=true`, e o nó some da tailnet quando a instância morre.
+- **Do not create `spot-worker/kubeadm-token` manually.** ESO only overwrites parameters it
+  created itself (tag `managed-by=external-secrets`). If it already exists without the tag, delete it
+  and let the `PushSecret` recreate it.
+- **etcd encryption key.** Losing `kube-apiserver/encryption-key` makes Secrets in any snapshot
+  unreadable. The key is stored in Terraform state (a bucket with SSE-KMS) and in SSM.
+- **Tailscale authkey.** Prefer an OAuth client secret (`tskey-client-*`, which does not expire). User data
+  adds `ephemeral=true&preauthorized=true`, and the node leaves the tailnet when the instance terminates.

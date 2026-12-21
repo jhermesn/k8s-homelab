@@ -1,7 +1,7 @@
 {{/*
-Valores do site injetados como helm.valuesObject em cada chart upstream.
-Os defaults estáticos ficam em gitops/platform/<dir>/values.yaml; aqui só
-o que depende do cluster-config.yaml.
+Site values are injected as helm.valuesObject into each upstream chart.
+Static defaults are in gitops/platform/<dir>/values.yaml; this file contains
+only values that depend on cluster-config.yaml.
 */}}
 
 {{- define "root.values.cilium" -}}
@@ -76,8 +76,8 @@ collectorCommon:
 {{- end -}}
 
 {{- define "root.values.kubePrometheusStack" -}}
-{{/* Com Grafana Cloud ligado, o k8s-monitoring já sobe kube-state-metrics e
-     node-exporter (node-exporter usa hostPort 9100: dois conflitam). */}}
+{{/* When Grafana Cloud is enabled, k8s-monitoring provides kube-state-metrics and
+     node-exporter (both use hostPort 9100, which conflicts). */}}
 nodeExporter:
   enabled: {{ not .Values.grafanaCloud.enabled }}
 kubeStateMetrics:
@@ -125,7 +125,7 @@ backstage:
       baseUrl: https://backstage.{{ .Values.cluster.domain }}
 {{- end -}}
 
-{{/* Despacha para root.values.<nome> quando existir (Helm não tem "template exists"). */}}
+{{/* Dispatch to root.values.<name> when defined (Helm has no "template exists"). */}}
 {{- define "root.values" -}}
 {{- $known := list "cilium" "argocd" "clusterAutoscaler" "awsNodeTerminationHandler" "grafanaK8sMonitoring" "kubePrometheusStack" "opentelemetryCollector" "backstage" -}}
 {{- if has .name $known -}}

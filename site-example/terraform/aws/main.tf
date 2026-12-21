@@ -1,4 +1,4 @@
-# Aplicado pelo workflow .github/workflows/terraform.yml (plan no PR, apply na main).
+# Applied by .github/workflows/terraform.yml (plan on pull requests, apply on main).
 locals {
   cfg = yamldecode(file("${path.module}/../../cluster-config.yaml"))
 }
@@ -18,7 +18,7 @@ terraform {
   backend "s3" {
     key          = "k8s-homelab/aws.tfstate"
     use_lockfile = true
-    # bucket/region via -backend-config (vars do GitHub)
+    # Bucket and region are passed with -backend-config (GitHub variables).
   }
 }
 

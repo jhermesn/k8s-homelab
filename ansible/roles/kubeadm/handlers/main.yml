@@ -1,6 +1,6 @@
 ---
-# Políticas são lidas só na partida do apiserver: para o container e o
-# kubelet recria o static pod.
+# Policies are read only when the API server starts. Stop its container so
+# kubelet recreates the static pod.
 - name: Restart kube-apiserver
   ansible.builtin.shell: |
     set -euo pipefail

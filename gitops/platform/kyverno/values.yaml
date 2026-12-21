@@ -1,6 +1,5 @@
-# Réplica única de cada controller (homelab). failurePolicy do webhook
-# segue o default do chart; namespaces de sistema ficam fora das políticas
-# (namespaceSelector em kyverno-policies).
+# Each controller uses one replica. The webhook failurePolicy uses the chart
+# default; system namespaces are excluded by the namespaceSelector in kyverno-policies.
 admissionController:
   replicas: 1
   container:

@@ -1,5 +1,5 @@
 ---
-# Raiz do repo template no controller (este checkout).
+# Root of the template checkout on the controller.
 gitops_template_root: "{{ playbook_dir }}/../.."
 gitops_platform_dir: "{{ gitops_template_root }}/gitops/platform"
 gitops_root_values: "{{ lookup('ansible.builtin.file', gitops_template_root + '/gitops/root/values.yaml') | from_yaml }}"

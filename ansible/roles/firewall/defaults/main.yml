@@ -1,3 +1,3 @@
 ---
-# SSH só pela tailnet. Ligue depois de validar `tailscale up` numa segunda sessão.
+# Restrict SSH to the tailnet after validating `tailscale up` in a second session.
 ssh_only_via_tailscale: false

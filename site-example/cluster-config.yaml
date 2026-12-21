@@ -1,27 +1,27 @@
-# Configuração ÚNICA do site, lida por:
-#   - Argo CD  (valueFile do chart gitops/root, via $site/cluster-config.yaml)
+# Single site configuration, read by:
+#   - Argo CD (valueFile for the gitops/root chart, via $site/cluster-config.yaml)
 #   - Ansible  (include_vars -> cfg.*)
-#   - Terraform (yamldecode(file(...)) nos stacks aws/ e cloudflare/)
-# Nada aqui é segredo: segredos vivem no SSM Parameter Store (ver docs/secrets.md).
-# Repo do site deve ser PRIVADO (domínio, conta AWS, e-mails do Access).
+#   - Terraform (yamldecode(file(...)) in the aws/ and cloudflare/ stacks)
+# This file contains no secrets. Store secrets in SSM Parameter Store (see docs/secrets.md).
+# Keep the site repository private because it contains the domain, AWS account, and Access emails.
 
 template:
   repoURL: https://github.com/<OWNER>/k8s-homelab.git
-  # Pinar numa tag do template; o Renovate do site abre PR em release nova.
+  # Pin a template tag; the site Renovate configuration opens a pull request for new releases.
   revision: main
 
 site:
-  # SSH + deploy key read-only (chave privada no SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
+  # SSH read-only deploy key (private key in SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
   repoURL: git@github.com:<OWNER>/homelab-site.git
   revision: main
 
 cluster:
   name: k8s-homelab
   domain: example.com
-  # Nome MagicDNS (ou IP 100.x) do control plane na Tailscale: alcançável
-  # pelo próprio nó e pelos workers Spot na AWS.
+  # Tailscale MagicDNS name (or 100.x IP) for the control plane, reachable
+  # from the node and AWS Spot workers.
   apiEndpoint: homelab.<TAILNET>.ts.net
-  # Upgrade de minor = lab da CKA (docs/runbooks/upgrade.md). Cilium precisa suportar a minor.
+  # For minor upgrades, see docs/runbooks/upgrade.md. Cilium must support the target minor.
   kubernetesVersion: "1.36.8"
   dualStack: true
   network:
@@ -34,14 +34,14 @@ aws:
   accountId: "<ACCOUNT_ID>"
   region: <REGION>
   ssmPrefix: /k8s-homelab
-  # Buckets: nomes globais únicos.
+  # Bucket names must be globally unique.
   oidcBucket: <UNIQUE_PREFIX>-k8s-oidc
   etcdBackupBucket: <UNIQUE_PREFIX>-k8s-etcd-backup
   etcdBackupRetentionDays: 14
   spotWorkers:
     enabled: true
-    # Diversificar tipos aumenta a chance de capacidade Spot (price-capacity-optimized).
-    # >= 2 GiB: Cilium + kubelet + containerd não cabem com folga em 1 GiB.
+    # Multiple instance types improve Spot capacity availability (price-capacity-optimized).
+    # At least 2 GiB is needed for Cilium, kubelet, and containerd.
     instanceTypes: [t3.small, t3a.small, t3.medium, t3a.medium]
     maxSize: 2
     rootVolumeGiB: 20
@@ -50,11 +50,11 @@ cloudflare:
   accountId: "<CLOUDFLARE_ACCOUNT_ID>"
   zoneId: "<CLOUDFLARE_ZONE_ID>"
   tunnelName: k8s-homelab
-  # Quem passa pelo Zero Trust Access nas UIs (argocd, hubble, prometheus...).
+  # Email addresses allowed through Zero Trust Access for UIs (Argo CD, Hubble, Prometheus, etc.).
   accessEmails:
     - you@example.com
-  # Subdomínios publicados no tunnel (o Gateway roteia por HTTPRoute).
-  # access: true = exige login no Zero Trust Access. Inclua aqui suas apps.
+  # Subdomains published through the tunnel (the Gateway routes them by HTTPRoute).
+  # access: true requires Zero Trust Access login. Add application hostnames here.
   hostnames:
     argocd: {access: true}
     hubble: {access: true}
@@ -68,8 +68,8 @@ grafanaCloud:
   otlp: {url: "https://otlp-gateway-<REGION>.grafana.net/otlp", username: "<ID>"}
   fleetManagement: {url: "https://fleet-management-<REGION>.grafana.net", username: "<ID>"}
 
-# Liga/desliga componentes (defaults em gitops/root/values.yaml do template).
-# 12 GB de RAM: labs pesados desligados por padrão.
+# Enable or disable components (defaults are in the template's gitops/root/values.yaml).
+# Resource-intensive components are disabled by default.
 components:
   falco: {enabled: false}
   istioBase: {enabled: false}

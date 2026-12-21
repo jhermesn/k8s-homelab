@@ -1,5 +1,5 @@
-# PodMonitor do Cilium (agent, operator, envoy, hubble): o chart do Cilium
-# sobe antes dos CRDs do Prometheus Operator, então os monitores ficam aqui.
+# Cilium PodMonitor (agent, operator, envoy, hubble). The Cilium chart is
+# installed before the Prometheus Operator CRDs, so the monitors are defined here.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
@@ -21,8 +21,8 @@ spec:
     - port: envoy-metrics
 {{- if .Values.grafanaCloud.enabled }}
 ---
-# k8s-monitoring já roda kube-state-metrics e node-exporter (hostPort 9100):
-# reaproveita e normaliza o job para as regras padrão do kube-prometheus-stack.
+# k8s-monitoring already runs kube-state-metrics and node-exporter (hostPort 9100).
+# Reuse them and normalize the job names for kube-prometheus-stack default rules.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -61,7 +61,7 @@ spec:
           targetLabel: instance
 {{- end }}
 ---
-# Exemplo de alerta próprio (PCA): treine PromQL editando/adicionando regras aqui.
+# Example custom alerts. Add or edit PromQL rules here.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -79,11 +79,11 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "Cilium descartando pacotes ({{ "{{" }} $labels.reason {{ "}}" }})"
+            summary: "Cilium dropping packets ({{ "{{" }} $labels.reason {{ "}}" }})"
         - alert: NodeMemoryPressureHomelab
           expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
           for: 15m
           labels:
             severity: warning
           annotations:
-            summary: "Memória do nó acima de 90% ({{ "{{" }} $labels.instance {{ "}}" }})"
+            summary: "Node memory above 90% ({{ "{{" }} $labels.instance {{ "}}" }})"

@@ -16,6 +16,6 @@ terraform/backend.hcl
 .ansible/
 .venv/
 
-# lock files só nos root modules do site (módulos não pinam provider)
+# Lock files only in site root modules (modules do not pin providers)
 terraform/modules/**/.terraform.lock.hcl
 .cache/

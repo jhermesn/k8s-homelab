@@ -1,5 +1,5 @@
-# Uma role por ServiceAccount, mesmo padrão do IRSA no EKS:
-# trust = OIDC provider do cluster + sub "system:serviceaccount:<ns>:<sa>".
+# One role per ServiceAccount, using the same pattern as IRSA on EKS:
+# trust = the cluster OIDC provider and sub "system:serviceaccount:<ns>:<sa>".
 locals {
   irsa = merge(
     {
@@ -85,7 +85,7 @@ data "aws_iam_policy_document" "external_secrets" {
 }
 
 data "aws_iam_policy_document" "etcd_backup" {
-  # Só escrita: o host comprometido não lê nem apaga backups antigos (versionamento + sem DeleteObject).
+  # Write-only: a compromised host cannot read or delete older backups (versioning, no DeleteObject).
   statement {
     sid       = "PutSnapshots"
     actions   = ["s3:PutObject"]
@@ -100,8 +100,8 @@ data "aws_iam_policy_document" "etcd_backup" {
 }
 
 data "aws_iam_policy_document" "join_token_publisher" {
-  # PushSecret do ESO (gitops/platform/external-secrets/config/templates/join-token.yaml):
-  # cria/atualiza só este parâmetro, marcado com a tag managed-by=external-secrets.
+  # ESO PushSecret (gitops/platform/external-secrets/config/templates/join-token.yaml):
+  # Creates or updates only this parameter, tagged managed-by=external-secrets.
   statement {
     sid = "PushJoinToken"
     actions = [

@@ -14,7 +14,7 @@ metadata:
     argocd.argoproj.io/sync-wave: {{ $c.wave | quote }}
   {{- if not $c.protect }}
   finalizers:
-    # Desligar o componente no cluster-config.yaml remove o Application E seus recursos (libera RAM).
+    # Disabling a component in cluster-config.yaml removes its Application and resources.
     - resources-finalizer.argocd.argoproj.io
   {{- end }}
   labels:
@@ -34,7 +34,7 @@ spec:
         ignoreMissingValueFiles: true
         valueFiles:
           - $template/{{ $base }}/values.yaml
-          # Ajustes do site sem fork: <site>/overrides/<dir>.yaml
+          # Site-specific overrides without a fork: <site>/overrides/<dir>.yaml
           - $site/overrides/{{ $c.dir }}.yaml
         {{- if $siteValues }}
         valuesObject:
@@ -72,7 +72,7 @@ spec:
     {{- if $c.psa }}
     managedNamespaceMetadata:
       labels:
-        {{- /* tier=platform: fora das políticas Kyverno (infra confiável/privilegiada). Labs restritos ficam sujeitos a elas. */}}
+        {{- /* tier=platform is excluded from Kyverno policies; restricted add-ons remain subject to them. */}}
         {{- $tier := ternary "platform" "addons" (or (eq $project "platform") (eq $c.psa "privileged")) }}
         {{- include "root.nsLabels" (dict "psa" $c.psa "tier" $tier) | nindent 8 }}
     {{- end }}

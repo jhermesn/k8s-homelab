@@ -4,51 +4,51 @@ variable "account_id" {
 }
 
 variable "zone_id" {
-  description = "Cloudflare zone ID do domínio"
+  description = "Cloudflare zone ID for the domain"
   type        = string
 }
 
 variable "domain" {
-  description = "Domínio da zona (ex.: example.com)"
+  description = "Zone domain (for example, example.com)"
   type        = string
 }
 
 variable "tunnel_name" {
-  description = "Nome do Cloudflare Tunnel"
+  description = "Cloudflare Tunnel name"
   type        = string
 }
 
 variable "origin_service" {
-  description = "Para onde o cloudflared encaminha (Cilium Gateway em hostNetwork no nó)"
+  description = "Destination for cloudflared traffic (Cilium Gateway using hostNetwork on the node)"
   type        = string
   default     = "http://127.0.0.1:8080"
 }
 
 variable "hostnames" {
-  description = "Subdomínios publicados no tunnel; access=true exige login no Zero Trust Access"
+  description = "Subdomains published through the tunnel; access=true requires Zero Trust Access login"
   type = map(object({
     access = bool
   }))
 }
 
 variable "access_emails" {
-  description = "E-mails autorizados no Zero Trust Access"
+  description = "Email addresses authorized by Zero Trust Access"
   type        = list(string)
-  sensitive   = true # logs de plan de repo público
+  sensitive   = true # Prevent exposure in plan logs for a public repository.
 }
 
 variable "access_session_duration" {
-  description = "Duração da sessão do Access"
+  description = "Access session duration"
   type        = string
   default     = "24h"
 }
 
 variable "tunnel_token_ssm_parameter" {
-  description = "Nome do parâmetro SSM que recebe o token do tunnel (lido pelo ESO)"
+  description = "SSM parameter name for the tunnel token (read by ESO)"
   type        = string
 }
 
 variable "kms_key_arn" {
-  description = "CMK do SecureString"
+  description = "CMK for the SecureString parameter"
   type        = string
 }

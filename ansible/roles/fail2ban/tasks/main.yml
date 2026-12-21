@@ -1,5 +1,5 @@
 ---
-- name: Instalar fail2ban
+- name: Install fail2ban
   ansible.builtin.apt:
     name: fail2ban
     state: present
@@ -13,7 +13,7 @@
     mode: "0644"
   notify: Restart fail2ban
 
-- name: Habilitar fail2ban
+- name: Enable fail2ban
   ansible.builtin.systemd_service:
     name: fail2ban
     enabled: true

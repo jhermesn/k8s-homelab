@@ -1,7 +1,7 @@
-# Token da Cloudflare: lido de <ssmPrefix>/terraform/cloudflare-api-token como
-# valor ephemeral (não vai para o state nem para o plan). Permissões mínimas:
+# Cloudflare token: read from <ssmPrefix>/terraform/cloudflare-api-token as an
+# ephemeral value (excluded from state and plan). Minimum permissions:
 #   Account: Cloudflare Tunnel Edit, Access: Apps and Policies Edit
-#   Zone (só o domínio): DNS Write
+#   Zone (domain only): DNS Write
 locals {
   cfg = yamldecode(file("${path.module}/../../cluster-config.yaml"))
 }

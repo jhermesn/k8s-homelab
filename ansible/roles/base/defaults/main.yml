@@ -5,11 +5,11 @@ base_packages:
   - curl
   - gpg
   - jq
-  # Bibliotecas dos módulos kubernetes.core e community.crypto.
+  # Libraries required by kubernetes.core and community.crypto modules.
   - python3-cryptography
   - python3-kubernetes
   - unattended-upgrades
 base_full_upgrade: false
 timezone: Etc/UTC
-# Tarefas de notebook (tampa, governor, SATA LPM, kdump).
+# Laptop profile tasks (lid, CPU governor, SATA LPM, kdump).
 host_profile_laptop: false

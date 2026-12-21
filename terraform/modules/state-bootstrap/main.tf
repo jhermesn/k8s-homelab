@@ -1,10 +1,8 @@
-# checkov:skip=CKV2_AWS_62: sem consumidor pra notificar, bucket de state
-# de um único operador.
-# checkov:skip=CKV_AWS_18: access logging exigiria outro bucket pra guardar
-# os logs, custo/complexidade desproporcional, CloudTrail já cobre
-# auditoria de API a nível de conta se algum dia precisar.
-# checkov:skip=CKV_AWS_144: replicação cross-region custaria mais que toda
-# a infra que esse state descreve, sem requisito de compliance de DR aqui.
+# checkov:skip=CKV2_AWS_62: No event consumer to notify; this state bucket has one operator.
+# checkov:skip=CKV_AWS_18: Access logging requires another bucket for logs, adding
+# disproportionate cost and complexity. CloudTrail provides account-level API auditing.
+# checkov:skip=CKV_AWS_144: Cross-region replication would cost more than the
+# infrastructure described by this state; cross-region disaster recovery is not required.
 resource "aws_s3_bucket" "state" {
   bucket = var.state_bucket_name
 }

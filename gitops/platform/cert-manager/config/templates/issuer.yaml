@@ -17,7 +17,7 @@ spec:
       remoteRef:
         key: {{ .Values.aws.ssmPrefix }}/cert-manager/cloudflare-api-token
 ---
-# E-mail ACME omitido: é opcional e o Let's Encrypt encerrou os avisos de expiração.
+# ACME email is optional; Let's Encrypt no longer sends expiration notices.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:

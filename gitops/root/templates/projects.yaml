@@ -1,4 +1,4 @@
-# AppProjects: isolamento de quem pode criar o quê (CAPA/CGOA).
+# AppProjects define which resources each project can create.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -7,7 +7,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
-  description: Componentes de plataforma (cluster-admin, gerenciados pelo template)
+  description: Platform components (cluster-admin, managed by the template)
   sourceRepos:
     {{- include "root.sourceRepos" (dict "root" .Values "project" "platform") | nindent 4 }}
   destinations:
@@ -25,7 +25,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
-  description: Labs de certificação opcionais (desligados por padrão)
+  description: Optional add-ons (disabled by default)
   sourceRepos:
     {{- include "root.sourceRepos" (dict "root" .Values "project" "addons") | nindent 4 }}
   destinations:
@@ -43,7 +43,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-10"
 spec:
-  description: Apps do site. Só namespaced, nunca em namespaces de sistema/plataforma.
+  description: Site apps. Namespaced resources only, outside system and platform namespaces.
   sourceRepos:
     - {{ .Values.site.repoURL }}
   destinations:

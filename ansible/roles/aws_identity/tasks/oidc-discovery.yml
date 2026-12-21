@@ -1,14 +1,13 @@
 ---
-# O kube-apiserver gera os documentos (issuer + JWKS da chave sa.pub); a AWS
-# (STS) os busca no S3 público para validar tokens. Republicar sempre que a
-# chave de assinatura mudar (cluster recriado).
-- name: Ler discovery OIDC do apiserver
+# The kube-apiserver generates the issuer and JWKS documents. AWS STS reads
+# them from public S3 to validate tokens. Republish when the signing key changes.
+- name: Read OIDC discovery documents from the API server
   ansible.builtin.command: "kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw {{ item }}"
   loop: [/.well-known/openid-configuration, /openid/v1/jwks]
   register: aws_identity_oidc_docs
   changed_when: false
 
-- name: Enviar para o bucket OIDC
+- name: Upload documents to the OIDC bucket
   amazon.aws.s3_object:
     bucket: "{{ cfg.aws.oidcBucket }}"
     object: "{{ item.item[1:] }}"

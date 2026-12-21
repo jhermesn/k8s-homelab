@@ -1,5 +1,5 @@
-# Mesmos checks de `mise run validate` local: ferramentas e versões no
-# mise.toml (checksums no mise.lock), checks em mise-tasks/validate/.
+# Same checks as local `mise run validate`: tools and versions are in
+# mise.toml (checksums in mise.lock); checks are in mise-tasks/validate/.
 name: validate
 
 on:
@@ -32,5 +32,5 @@ jobs:
 
       - run: mise run validate:${{ matrix.check }}
         env:
-          # tflint --init baixa o plugin AWS da API do GitHub (rate limit).
+          # tflint --init downloads the AWS plugin from the GitHub API (rate limited).
           GITHUB_TOKEN: ${{ github.token }}

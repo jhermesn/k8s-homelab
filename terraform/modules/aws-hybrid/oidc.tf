@@ -1,16 +1,16 @@
-# IRSA fora do EKS: o kube-apiserver assina tokens de ServiceAccount com
-# iss = URL deste bucket; a AWS busca /.well-known/openid-configuration e
-# /openid/v1/jwks aqui para validar o token em AssumeRoleWithWebIdentity.
-# Os documentos são publicados pelo Ansible (role aws_identity), pois vêm do apiserver.
+# IRSA outside EKS: kube-apiserver signs ServiceAccount tokens with
+# iss = this bucket URL. AWS fetches /.well-known/openid-configuration and
+# /openid/v1/jwks here to validate tokens for AssumeRoleWithWebIdentity.
+# Ansible (aws_identity role) publishes these documents from the API server.
 #
-# Requisito: o Block Public Access da CONTA não pode bloquear bucket policies
-# públicas (só o deste bucket é liberado, e só para 2 objetos).
+# Requirement: account-level Block Public Access must allow public bucket policies
+# (only this bucket is exempt, and only for two objects).
 resource "aws_s3_bucket" "oidc" {
-  # checkov:skip=CKV_AWS_18: logs de acesso de 2 documentos públicos e estáticos não justificam outro bucket.
-  # checkov:skip=CKV_AWS_144: sem requisito de DR cross-region; o Ansible republica.
-  # checkov:skip=CKV2_AWS_62: sem consumidor de eventos.
-  # checkov:skip=CKV_AWS_145: objetos públicos precisam de SSE-S3 (leitura anônima não decripta KMS).
-  # checkov:skip=CKV2_AWS_61: sem ciclo de vida; 2 objetos sobrescritos.
+  # checkov:skip=CKV_AWS_18: Access logs for two static public documents do not justify another bucket.
+  # checkov:skip=CKV_AWS_144: No cross-region disaster recovery requirement; Ansible republishes the documents.
+  # checkov:skip=CKV2_AWS_62: No event consumer is configured.
+  # checkov:skip=CKV_AWS_145: Public objects require SSE-S3; anonymous reads cannot decrypt KMS data.
+  # checkov:skip=CKV2_AWS_61: No lifecycle rule is needed for two overwritten objects.
   bucket = var.oidc_bucket_name
   tags   = local.tags
 }
@@ -39,8 +39,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "oidc" {
 }
 
 resource "aws_s3_bucket_public_access_block" "oidc" {
-  # checkov:skip=CKV_AWS_54: policy pública intencional (discovery OIDC).
-  # checkov:skip=CKV_AWS_56: idem.
+  # checkov:skip=CKV_AWS_54: Public policy is intentional for OIDC discovery.
+  # checkov:skip=CKV_AWS_56: Same reason.
   bucket                  = aws_s3_bucket.oidc.id
   block_public_acls       = true
   ignore_public_acls      = true
@@ -86,7 +86,7 @@ locals {
   oidc_issuer_host = "${var.oidc_bucket_name}.s3.${local.region}.amazonaws.com"
 }
 
-# Sem thumbprint: a AWS valida a cadeia de CAs conhecidas (o S3 usa uma delas).
+# No thumbprint is needed: AWS validates the trusted CA chain used by S3.
 resource "aws_iam_openid_connect_provider" "cluster" {
   url            = "https://${local.oidc_issuer_host}"
   client_id_list = ["sts.amazonaws.com"]

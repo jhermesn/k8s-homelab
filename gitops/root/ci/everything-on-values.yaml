@@ -1,5 +1,5 @@
-# Usado só no CI (validate.yml): liga todo componente opcional para que o
-# render cubra os caminhos condicionais (Grafana Cloud, Spot, labs).
+# Used only in CI (validate.yml) to enable optional components and render
+# conditional paths (Grafana Cloud and Spot workers).
 aws:
   spotWorkers:
     enabled: true

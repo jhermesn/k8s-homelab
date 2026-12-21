@@ -1,6 +1,6 @@
 {{- if .Values.apps.enabled }}
-# Um diretório em <site>/apps/<nome> = um Application no namespace <nome>
-# (PSA restricted + políticas Kyverno em Enforce).
+# Each directory in <site>/apps/<name> creates an Application in a namespace
+# with restricted PSA and Kyverno policies in Enforce mode.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

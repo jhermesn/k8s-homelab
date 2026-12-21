@@ -3,10 +3,10 @@ data "aws_partition" "current" {}
 data "aws_region" "current" {}
 
 data "aws_iam_policy_document" "kms" {
-  # checkov:skip=CKV_AWS_109: boilerplate "Enable IAM User Permissions" da AWS;
-  # restringir arrisca lockout e o root pode alterar a key policy de qualquer forma.
-  # checkov:skip=CKV_AWS_111: em key policy, "*" significa "esta chave".
-  # checkov:skip=CKV_AWS_356: idem.
+  # checkov:skip=CKV_AWS_109: AWS "Enable IAM User Permissions" boilerplate;
+  # narrowing it risks lockout, and the root user can change the key policy anyway.
+  # checkov:skip=CKV_AWS_111: In a key policy, "*" means "this key".
+  # checkov:skip=CKV_AWS_356: Same reason.
   statement {
     sid       = "EnableIAMUserPermissions"
     effect    = "Allow"
@@ -20,11 +20,11 @@ data "aws_iam_policy_document" "kms" {
   }
 }
 
-# CMK única dos SecureString do cluster (SSM) e do bucket de backup do etcd.
-# Fica no bootstrap porque o token da Cloudflare usado pelo CI precisa existir
-# no SSM antes do primeiro workflow.
+# Single CMK for cluster SSM SecureString parameters and the etcd backup bucket.
+# Created during bootstrap because the Cloudflare token used by CI must exist
+# in SSM before the first workflow runs.
 resource "aws_kms_key" "this" {
-  description         = "${var.name_prefix}: SSM SecureString + backups"
+  description         = "${var.name_prefix}: SSM SecureString parameters and backups"
   enable_key_rotation = true
   policy              = data.aws_iam_policy_document.kms.json
 }

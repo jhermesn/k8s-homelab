@@ -48,7 +48,7 @@
     {
       "description": "Ansible downloads pin a SHA-256 next to the version: the PR needs the new checksum before merging",
       "matchDepNames": ["etcd-io/etcd", "helm/helm"],
-      "prBodyNotes": ["⚠️ Update the matching `*_sha256` (from the release checksums file) before merging."]
+      "prBodyNotes": ["Update the matching `*_sha256` (from the release checksums file) before merging."]
     },
     {
       "description": "Track the Kubernetes minor: bump together with the cluster upgrade (docs/runbooks/upgrade.md)",

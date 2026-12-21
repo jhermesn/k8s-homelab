@@ -1,4 +1,4 @@
-{{- /* UIs administrativas: protegidas pelo Zero Trust Access (terraform cloudflare-tunnel, hostnames com access=true). */ -}}
+{{- /* Admin UIs, protected by Cloudflare Access (cloudflare-tunnel Terraform module, hostnames with access=true). */ -}}
 {{- $d := .Values.cluster.domain -}}
 {{- $routes := list
   (dict "host" "argocd" "ns" "argocd" "svc" "argocd-server" "port" 80 "on" .Values.components.argocd)

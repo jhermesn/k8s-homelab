@@ -2,7 +2,7 @@
 kubeadm_config_path: /etc/kubernetes/kubeadm-config.yaml
 kubeadm_policies_dir: /etc/kubernetes/policies
 kubeadm_audit_log_dir: /var/log/kubernetes/audit
-# Single node: o control plane também roda workloads.
+# On a single node, the control plane also runs workloads.
 kubeadm_schedulable_control_plane: true
 kubeadm_oidc_issuer: "https://{{ cfg.aws.oidcBucket }}.s3.{{ cfg.aws.region }}.amazonaws.com"
 kubeadm_encryption_key_param: "{{ cfg.aws.ssmPrefix }}/kube-apiserver/encryption-key"

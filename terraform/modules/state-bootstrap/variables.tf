@@ -1,30 +1,30 @@
 variable "name_prefix" {
-  description = "Prefixo dos recursos IAM/KMS (ex.: k8s-homelab)"
+  description = "IAM/KMS resource prefix (for example, k8s-homelab)"
   type        = string
 }
 
 variable "state_bucket_name" {
-  description = "Nome do bucket S3 do state (globalmente único)"
+  description = "S3 state bucket name (globally unique)"
   type        = string
 }
 
 variable "github_repository" {
-  description = "Repo (owner/name) do SITE, onde rodam os workflows de Terraform"
+  description = "Site repository (owner/name) that runs the Terraform workflows"
   type        = string
 }
 
 variable "github_environment" {
-  description = "Environment do GitHub exigido para o apply (proteção/aprovação manual)"
+  description = "GitHub environment required for apply (protection and manual approval)"
   type        = string
   default     = "production"
 }
 
 variable "ssm_prefix" {
-  description = "Prefixo dos parâmetros SSM do cluster (ex.: /k8s-homelab)"
+  description = "Cluster SSM parameter prefix (for example, /k8s-homelab)"
   type        = string
 }
 
 variable "managed_bucket_prefix" {
-  description = "Prefixo dos buckets que o stack aws gerencia (OIDC, backup do etcd); limita o escopo da role de apply"
+  description = "Prefix for buckets managed by the aws stack (OIDC and etcd backup); limits the apply role scope"
   type        = string
 }

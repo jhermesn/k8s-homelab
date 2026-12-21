@@ -1,5 +1,5 @@
-# CNPA/CBA: portal de developer (catálogo, templates). Demo com SQLite em memória
-# (sem Postgres) para caber nos 12 GB. Site injeta baseUrl. Rota: backstage.<domain>.
+# Developer portal for catalogs and templates. Uses in-memory SQLite without
+# PostgreSQL. The site sets baseUrl. Route: backstage.<domain>.
 backstage:
   image:
     registry: ghcr.io

@@ -1,18 +1,18 @@
-# Segredos vindos de fora (tokens de terceiros): o Terraform só cria o
-# parâmetro; o valor real entra por CLI e nunca passa por tfvars/state:
-#   aws ssm put-parameter --overwrite --type SecureString --name <nome> --value '<valor>'
-# O External Secrets Operator sincroniza para Secrets do cluster.
+# External tokens: Terraform creates only the parameter. Set the real value with
+# the CLI so it never passes through tfvars or state:
+#   aws ssm put-parameter --overwrite --type SecureString --name <name> --value '<value>'
+# External Secrets Operator syncs the values to cluster Secrets.
 locals {
   manual_secrets = merge(
     {
-      "cert-manager/cloudflare-api-token" = "Token Cloudflare (Zone > DNS Write + Zone > Zone Read) do DNS-01 do cert-manager"
-      "grafana-cloud/token"               = "Cloud Access Policy token do Grafana Cloud (k8s-monitoring/OTel)"
-      "argocd/site-repo-ssh-key"          = "Chave privada da deploy key read-only do repo do site (Argo CD)"
+      "cert-manager/cloudflare-api-token" = "Cloudflare token (Zone > DNS Write and Zone > Zone Read) for cert-manager DNS-01"
+      "grafana-cloud/token"               = "Grafana Cloud Access Policy token (k8s-monitoring/OTel)"
+      "argocd/site-repo-ssh-key"          = "Private key for the site's read-only deploy key (Argo CD)"
     },
     var.spot_workers.enabled ? {
-      "spot-worker/tailscale-authkey" = "Authkey Tailscale (efêmera, pré-aprovada, com tag) ou OAuth client secret"
-      # spot-worker/kubeadm-token: criado pelo PushSecret do ESO (não pode pré-existir).
-      # spot-worker/kubeadm-ca-cert-hash: publicado pelo Ansible (role kubeadm).
+      "spot-worker/tailscale-authkey" = "Tailscale auth key (ephemeral, pre-approved, tagged) or OAuth client secret"
+      # spot-worker/kubeadm-token: created by the ESO PushSecret and must not already exist.
+      # spot-worker/kubeadm-ca-cert-hash: published by the Ansible kubeadm role.
     } : {}
   )
 }
@@ -31,16 +31,16 @@ resource "aws_ssm_parameter" "manual" {
   }
 }
 
-# Chave secretbox do EncryptionConfiguration do kube-apiserver (32 bytes).
-# Gerada aqui para sobreviver à reconstrução do nó: sem ela, um snapshot do
-# etcd restaurado tem Secrets ilegíveis. Fica no state (bucket KMS, privado).
+# kube-apiserver EncryptionConfiguration secretbox key (32 bytes).
+# Generated here so it survives node replacement. Without it, Secrets in a
+# restored etcd snapshot cannot be read. Stored in state (private KMS-encrypted bucket).
 resource "random_bytes" "encryption_key" {
   length = 32
 }
 
 resource "aws_ssm_parameter" "encryption_key" {
   name        = "${var.ssm_prefix}/kube-apiserver/encryption-key"
-  description = "Chave secretbox do EncryptionConfiguration (Secrets no etcd)"
+  description = "EncryptionConfiguration secretbox key (Secrets in etcd)"
   type        = "SecureString"
   value       = random_bytes.encryption_key.base64
   key_id      = var.kms_key_arn

@@ -1,5 +1,5 @@
-# Defaults do template. O site sobrescreve com cluster-config.yaml
-# (valueFile do Application raiz). Chaves espelham site-example/cluster-config.yaml.
+# Template defaults. The site overrides these with cluster-config.yaml
+# (the root Application value file). Keys match site-example/cluster-config.yaml.
 template:
   repoURL: ""
   revision: main
@@ -23,18 +23,18 @@ aws:
 grafanaCloud:
   enabled: false
 
-# Componentes. Cada um vira um Application com sync-wave (ordem de subida):
-#   -5 CRDs | -4 CNI + Argo CD | -3 segredos | -2 base (certs, storage, policy engine)
-#   -1 políticas + gateway | 0 plataforma | 1 observabilidade OTLP | 2 apps do site
-# Campos:
-#   chart        -> Helm chart upstream (repo/name/version; Renovate atualiza via comentário)
-#   dir          -> gitops/platform/<dir>/ (values.yaml, manifests/ ou config/)
-#   manifests    -> aplica gitops/platform/<dir>/manifests (kustomize ou YAML puro)
-#   config       -> chart local gitops/platform/<dir>/config com valores do site
-#   psa          -> nível Pod Security do namespace (privileged | baseline | restricted)
+# Each component becomes an Application. Sync waves control apply order:
+#   -5 CRDs | -4 CNI + Argo CD | -3 secrets | -2 base (certificates, storage, policy engine)
+#   -1 policies + gateway | 0 platform | 1 OTLP observability | 2 site apps
+# Fields:
+#   chart        -> upstream Helm chart (repo/name/version; Renovate updates versions)
+#   dir          -> gitops/platform/<dir>/ (values.yaml, manifests/, or config/)
+#   manifests    -> apply gitops/platform/<dir>/manifests (Kustomize or plain YAML)
+#   config       -> local chart at gitops/platform/<dir>/config with site values
+#   psa          -> namespace Pod Security level (privileged | baseline | restricted)
 #   project      -> AppProject (platform | addons)
-#   requires     -> só renderiza se a chave do site for true (ex.: grafanaCloud.enabled)
-#   protect      -> sem finalizer de cascata (desligar não apaga CNI/Argo por engano)
+#   requires     -> render only when the site key is true (for example, grafanaCloud.enabled)
+#   protect      -> omit cascading finalizer to prevent accidental CNI or Argo CD removal
 components:
   gatewayApiCrds:
     enabled: true
@@ -130,10 +130,10 @@ components:
     wave: 0
     dir: cloudflared
     namespace: cloudflare-tunnel
-    psa: privileged # hostNetwork para alcançar o Envoy do Gateway em 127.0.0.1
+    psa: privileged # hostNetwork reaches the Gateway Envoy at 127.0.0.1
     config: true
 
-  # Snapshot diário do etcd + PKI para o S3 (IRSA, só PutObject).
+  # Daily etcd and PKI snapshot to S3 (IRSA, PutObject only).
   etcdBackup:
     enabled: true
     wave: 0
@@ -159,7 +159,7 @@ components:
     namespace: kube-system
     requires: aws.spotWorkers.enabled
     chart:
-      # OCI: o Argo CD precisa do repo declarado com enableOCI (gitops/platform/argocd/values.yaml)
+      # OCI: Argo CD requires the repository to be declared with enableOCI (gitops/platform/argocd/values.yaml)
       repo: public.ecr.aws/aws-ec2/helm
       name: aws-node-termination-handler
       version: 0.27.7
@@ -180,7 +180,7 @@ components:
     wave: 0
     dir: grafana-k8s-monitoring
     namespace: monitoring
-    psa: privileged # node-exporter (hostNetwork/hostPID) e leitura de logs do host
+    psa: privileged # node-exporter (hostNetwork/hostPID) and host log access
     requires: grafanaCloud.enabled
     config: true
     chart:
@@ -222,7 +222,7 @@ components:
       name: argo-rollouts
       version: 2.44.1
 
-  # ---------------- labs (desligados por padrão; ligue no cluster-config.yaml do site)
+  # ---------------- add-ons (disabled by default; enable in the site cluster-config.yaml)
   falco:
     enabled: false
     wave: 0
@@ -295,7 +295,7 @@ components:
       name: backstage
       version: 2.13.0
 
-# Apps do site: ApplicationSet sobre <site>/apps/* (um diretório = um app/namespace).
+# Site apps: ApplicationSet over <site>/apps/* (one directory per app and namespace).
 apps:
   enabled: true
   wave: 2
