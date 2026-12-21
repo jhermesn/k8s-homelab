@@ -1,7 +1,7 @@
 # Token da Cloudflare: o workflow lê de <ssmPrefix>/terraform/cloudflare-api-token
 # e exporta CLOUDFLARE_API_TOKEN. Permissões mínimas do token:
-#   Account: Cloudflare Tunnel:Edit, Access: Apps and Policies:Edit
-#   Zone (só o domínio): DNS:Edit
+#   Account: Cloudflare Tunnel Edit, Access: Apps and Policies Edit
+#   Zone (só o domínio): DNS Write
 locals {
   cfg = yamldecode(file("${path.module}/../../cluster-config.yaml"))
 }
