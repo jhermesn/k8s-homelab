@@ -5,6 +5,7 @@
   (dict "host" "hubble" "ns" "kube-system" "svc" "hubble-ui" "port" 80 "on" .Values.components.cilium)
   (dict "host" "prometheus" "ns" "monitoring" "svc" "kube-prometheus-stack-prometheus" "port" 9090 "on" .Values.components.kubePrometheusStack)
   (dict "host" "alertmanager" "ns" "monitoring" "svc" "kube-prometheus-stack-alertmanager" "port" 9093 "on" .Values.components.kubePrometheusStack)
+  (dict "host" "rollouts" "ns" "argo-rollouts" "svc" "argo-rollouts-dashboard" "port" 3100 "on" .Values.components.argoRollouts)
   (dict "host" "backstage" "ns" "backstage" "svc" "backstage" "port" 7007 "on" .Values.components.backstage)
 -}}
 {{- range $routes }}
