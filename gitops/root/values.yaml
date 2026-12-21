@@ -23,6 +23,10 @@ aws:
 grafanaCloud:
   enabled: false
 
+# Istio Ambient add-on: one switch for its four charts, which only work together.
+istio:
+  enabled: false
+
 # Each component becomes an Application. Sync waves control apply order:
 #   -5 CRDs | -4 CNI + Argo CD | -3 secrets | -2 base (certificates, storage, policy engine)
 #   -1 policies + gateway | 0 platform | 1 OTLP observability | 2 site apps
@@ -236,7 +240,8 @@ components:
       version: 9.2.2
 
   istioBase:
-    enabled: false
+    enabled: true
+    requires: istio.enabled
     wave: -1
     project: addons
     dir: istio-base
@@ -248,7 +253,8 @@ components:
       version: 1.32.2
 
   istiod:
-    enabled: false
+    enabled: true
+    requires: istio.enabled
     wave: 0
     project: addons
     dir: istiod
@@ -260,7 +266,8 @@ components:
       version: 1.32.2
 
   istioCni:
-    enabled: false
+    enabled: true
+    requires: istio.enabled
     wave: 0
     project: addons
     dir: istio-cni
@@ -272,7 +279,8 @@ components:
       version: 1.32.2
 
   ztunnel:
-    enabled: false
+    enabled: true
+    requires: istio.enabled
     wave: 1
     project: addons
     dir: ztunnel

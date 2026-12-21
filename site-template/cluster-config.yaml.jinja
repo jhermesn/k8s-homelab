@@ -71,10 +71,9 @@ grafanaCloud:
 
 # Enable or disable components (defaults are in the template's gitops/root/values.yaml).
 # Resource-intensive components are disabled by default.
+istio:
+  enabled: {{ ('istio' in addons) | lower }}
+
 components:
-  falco: {enabled: false}
-  istioBase: {enabled: false}
-  istiod: {enabled: false}
-  istioCni: {enabled: false}
-  ztunnel: {enabled: false}
-  backstage: {enabled: false}
+  falco: {enabled: {{ ('falco' in addons) | lower }}}
+  backstage: {enabled: {{ ('backstage' in addons) | lower }}}
