@@ -1,0 +1,29 @@
+{{- /* Admin UIs, protected by Cloudflare Access (cloudflare-tunnel Terraform module, hostnames with access=true). */ -}}
+{{- $d := .Values.cluster.domain -}}
+{{- $routes := list
+  (dict "host" "argocd" "ns" "argocd" "svc" "argocd-server" "port" 80 "on" .Values.components.argocd)
+  (dict "host" "hubble" "ns" "kube-system" "svc" "hubble-ui" "port" 80 "on" .Values.components.cilium)
+  (dict "host" "prometheus" "ns" "monitoring" "svc" "kube-prometheus-stack-prometheus" "port" 9090 "on" .Values.components.kubePrometheusStack)
+  (dict "host" "alertmanager" "ns" "monitoring" "svc" "kube-prometheus-stack-alertmanager" "port" 9093 "on" .Values.components.kubePrometheusStack)
+  (dict "host" "rollouts" "ns" "argo-rollouts" "svc" "argo-rollouts-dashboard" "port" 3100 "on" .Values.components.argoRollouts)
+  (dict "host" "backstage" "ns" "backstage" "svc" "backstage" "port" 7007 "on" .Values.components.backstage)
+-}}
+{{- range $routes }}
+{{- if .on }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .host }}
+  namespace: {{ .ns }}
+spec:
+  parentRefs:
+    - name: cilium-gateway
+      namespace: gateway
+  hostnames: [{{ printf "%s.%s" .host $d | quote }}]
+  rules:
+    - backendRefs:
+        - name: {{ .svc }}
+          port: {{ .port }}
+{{- end }}
+{{- end }}

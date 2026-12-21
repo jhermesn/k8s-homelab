@@ -1,0 +1,100 @@
+# Baseline policies using Kyverno 1.17+ ValidatingPolicy (CEL).
+# Scope: app namespaces (homelab.dev/tier != platform, excluding kube-*).
+# The restricted PSA already blocks privileged containers; this policy adds
+# defense in depth.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow Latest Tag
+    policies.kyverno.io/description: Images must use an explicit tag other than latest, or a digest.
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: homelab.dev/tier
+          operator: NotIn
+          values: [platform]
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease]
+  variables:
+    - name: images
+      expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])).map(c, c.image)
+  validations:
+    - expression: >-
+        variables.images.all(img, img.contains('@sha256:') ||
+        (img.split('/')[img.split('/').size() - 1].contains(':') &&
+        !img.endsWith(':latest')))
+      message: "Use an explicit tag other than :latest, or a @sha256 digest."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-requests-limits
+  annotations:
+    policies.kyverno.io/title: Require Requests and Limits
+    policies.kyverno.io/description: Containers must set CPU and memory requests and a memory limit.
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: homelab.dev/tier
+          operator: NotIn
+          values: [platform]
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease]
+  validations:
+    - expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([])).all(c,
+        has(c.resources) && has(c.resources.requests) &&
+        'cpu' in c.resources.requests && 'memory' in c.resources.requests &&
+        has(c.resources.limits) && 'memory' in c.resources.limits)
+      message: "Set resources.requests.{cpu,memory} and resources.limits.memory."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged
+  annotations:
+    policies.kyverno.io/title: Disallow Privileged Containers
+    policies.kyverno.io/description: Disallows privileged containers and allowPrivilegeEscalation=true.
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: homelab.dev/tier
+          operator: NotIn
+          values: [platform]
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease]
+  validations:
+    - expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])).all(c,
+        !c.?securityContext.?privileged.orValue(false) &&
+        !c.?securityContext.?allowPrivilegeEscalation.orValue(false))
+      message: "Privileged containers and allowPrivilegeEscalation=true are not allowed."

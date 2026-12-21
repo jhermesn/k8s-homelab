@@ -1,0 +1,24 @@
+---
+# Converges the control plane OS (idempotent) and initializes the cluster.
+#   ansible-playbook -i <site>/ansible/inventory.yml playbooks/site.yml
+- name: Control plane
+  hosts: control_plane
+  become: true
+  pre_tasks:
+    - name: Load the site's cluster-config.yaml
+      ansible.builtin.include_vars:
+        file: "{{ site_config_file | default(inventory_dir ~ '/../cluster-config.yaml') }}"
+        name: cfg
+      tags: [always]
+  roles:
+    - {role: base, tags: [base]}
+    - {role: ssh_hardening, tags: [ssh]}
+    - {role: firewall, tags: [firewall]}
+    - {role: fail2ban, tags: [fail2ban]}
+    - {role: kernel, tags: [kernel]}
+    - {role: containerd, tags: [containerd]}
+    - {role: kubernetes, tags: [kubernetes]}
+    - {role: tailscale, tags: [tailscale, kubeadm, aws_identity]}
+    - {role: helm, tags: [helm]}
+    - {role: kubeadm, tags: [kubeadm]}
+    - {role: aws_identity, tags: [aws_identity]}

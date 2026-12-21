@@ -1,0 +1,36 @@
+# Same checks as local `mise run validate`: tools and versions are in
+# mise.toml (checksums in mise.lock); checks are in mise-tasks/validate/.
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [yaml, gitops, pins, terraform, ansible]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+
+      - run: mise run validate:${{ matrix.check }}
+        env:
+          # tflint --init downloads the AWS plugin from the GitHub API (rate limited).
+          GITHUB_TOKEN: ${{ github.token }}

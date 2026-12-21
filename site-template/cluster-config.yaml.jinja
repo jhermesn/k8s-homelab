@@ -1,0 +1,79 @@
+# Single site configuration, read by:
+#   - Argo CD (valueFile for the gitops/root chart, via $site/cluster-config.yaml)
+#   - Ansible  (include_vars -> cfg.*)
+#   - Terraform (yamldecode(file(...)) in the aws/ and cloudflare/ stacks)
+# This file contains no secrets. Store secrets in SSM Parameter Store (see docs/secrets.md).
+# Keep the site repository private because it contains the domain, AWS account, and Access emails.
+
+template:
+  repoURL: {{ template_repo }}
+  # Template tag the site was generated from; `copier update` (or its Renovate pull request) moves it.
+  revision: {{ _commit }}
+
+site:
+  # SSH read-only deploy key (private key in SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
+  repoURL: git@github.com:{{ github_owner }}/{{ site_repo_name }}.git
+  revision: main
+
+cluster:
+  name: {{ cluster_name }}
+  domain: {{ domain }}
+  # Tailscale MagicDNS name (or 100.x IP) for the control plane, reachable
+  # from the node and AWS Spot workers.
+  apiEndpoint: {{ api_endpoint }}
+  # For minor upgrades, see docs/runbooks/upgrade.md. Cilium must support the target minor.
+  kubernetesVersion: "1.36.8"
+  dualStack: true
+  network:
+    podCIDRv4: 10.244.0.0/16
+    podCIDRv6: fd00:10:244::/56
+    serviceCIDRv4: 10.96.0.0/16
+    serviceCIDRv6: fd00:10:96::/112
+
+aws:
+  accountId: "{{ aws_account_id }}"
+  region: {{ aws_region }}
+  ssmPrefix: /{{ cluster_name }}
+  # Bucket names must be globally unique.
+  oidcBucket: {{ bucket_prefix }}-k8s-oidc
+  etcdBackupBucket: {{ bucket_prefix }}-k8s-etcd-backup
+  etcdBackupRetentionDays: 14
+  spotWorkers:
+    enabled: true
+    # Multiple instance types improve Spot capacity availability (price-capacity-optimized).
+    # At least 2 GiB is needed for Cilium, kubelet, and containerd.
+    instanceTypes: [t3.small, t3a.small, t3.medium, t3a.medium]
+    maxSize: 2
+    rootVolumeGiB: 20
+
+cloudflare:
+  accountId: "{{ cloudflare_account_id }}"
+  zoneId: "{{ cloudflare_zone_id }}"
+  tunnelName: {{ cluster_name }}
+  # Email addresses allowed through Zero Trust Access for UIs (Argo CD, Hubble, Prometheus, etc.).
+  accessEmails:
+    - {{ access_email }}
+  # Subdomains published through the tunnel (the Gateway routes them by HTTPRoute).
+  # access: true requires Zero Trust Access login. Add application hostnames here.
+  hostnames:
+    argocd: {access: true}
+    hubble: {access: true}
+    prometheus: {access: true}
+    rollouts: {access: true}
+    hello: {access: false}
+
+grafanaCloud:
+  enabled: false
+  metrics: {url: "https://prometheus-<REGION>.grafana.net/api/prom/push", username: "<ID>"}
+  logs: {url: "https://logs-<REGION>.grafana.net/loki/api/v1/push", username: "<ID>"}
+  otlp: {url: "https://otlp-gateway-<REGION>.grafana.net/otlp", username: "<ID>"}
+  fleetManagement: {url: "https://fleet-management-<REGION>.grafana.net", username: "<ID>"}
+
+# Enable or disable components (defaults are in the template's gitops/root/values.yaml).
+# Resource-intensive components are disabled by default.
+istio:
+  enabled: {{ ('istio' in addons) | lower }}
+
+components:
+  falco: {enabled: {{ ('falco' in addons) | lower }}}
+  backstage: {enabled: {{ ('backstage' in addons) | lower }}}

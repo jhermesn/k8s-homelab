@@ -1,0 +1,6 @@
+---
+k8s_version: "{{ cfg.cluster.kubernetesVersion }}"
+k8s_minor: "{{ k8s_version.split('.')[:2] | join('.') }}"
+k8s_packages: [kubelet, kubeadm, kubectl]
+etcd_client_version: "v3.6.8"
+etcd_client_sha256: "cf9cfe91a4856cb90eed9c99e6aee4b708db2c7888b88a6f116281f04b0ea693"

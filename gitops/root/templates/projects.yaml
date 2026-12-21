@@ -1,0 +1,67 @@
+# AppProjects define which resources each project can create.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Platform components (cluster-admin, managed by the template)
+  sourceRepos:
+    {{- include "root.sourceRepos" (dict "root" .Values "project" "platform") | nindent 4 }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: addons
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Optional add-ons (disabled by default)
+  sourceRepos:
+    {{- include "root.sourceRepos" (dict "root" .Values "project" "addons") | nindent 4 }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Site apps. Namespaced resources only, outside system and platform namespaces.
+  sourceRepos:
+    - {{ .Values.site.repoURL }}
+  destinations:
+    {{- range list "kube-system" "kube-public" "kube-node-lease" "argocd" "default" }}
+    - server: https://kubernetes.default.svc
+      namespace: "!{{ . }}"
+    {{- end }}
+    {{- range $name, $c := .Values.components }}
+    - server: https://kubernetes.default.svc
+      namespace: "!{{ $c.namespace }}"
+    {{- end }}
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

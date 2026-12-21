@@ -1,0 +1,69 @@
+# Prometheus and Alertmanager for PromQL, ServiceMonitor/PodMonitor, rules, and alerts.
+# Grafana runs in Grafana Cloud. The site sets nodeExporter/kubeStateMetrics,
+# which are disabled when k8s-monitoring already provides them.
+grafana:
+  enabled: false
+
+# kubeadm binds scheduler, controller-manager, and etcd to 127.0.0.1 (CIS);
+# Cilium replaces kube-proxy. Exposing these metrics is an explicit choice.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+defaultRules:
+  rules:
+    etcd: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeControllerManager: false
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    retentionSize: 3GB
+    scrapeInterval: 60s
+    evaluationInterval: 60s
+    # Receives OTLP metrics from opentelemetry-collector (/api/v1/otlp).
+    enableOTLPReceiver: true
+    # Discovers ServiceMonitor, PodMonitor, and PrometheusRule resources in all namespaces.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {memory: 1536Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 5Gi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

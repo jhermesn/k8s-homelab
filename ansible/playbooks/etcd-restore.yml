@@ -1,0 +1,110 @@
+---
+# Restores etcd from a backup copied from S3 (docs/runbooks/etcd-restore.md).
+#   ansible-playbook -i <site>/ansible/inventory.yml playbooks/etcd-restore.yml \
+#     -e etcd_restore_dir=./restore -e etcd_restore_confirm=yes
+# etcd_restore_dir holds etcd.db and pki/ from one backup timestamp.
+# Running control plane: replaces the etcd data directory and keeps the old one.
+# Reinstalled node (no admin.conf yet): restores the PKI and the data before kubeadm init.
+- name: Restore etcd from a backup
+  hosts: control_plane
+  become: true
+  vars:
+    # Relative paths are resolved from the directory ansible-playbook runs in.
+    etcd_restore_path: "{{ etcd_restore_dir | realpath }}"
+    etcd_restore_snapshot: /var/tmp/etcd-restore.db
+    etcd_restore_staging: /var/lib/etcd-restore
+    etcd_data_dir: /var/lib/etcd
+    etcd_manifest: /etc/kubernetes/manifests/etcd.yaml
+    etcd_manifest_parked: /etc/kubernetes/etcd.yaml
+  tasks:
+    - name: Require the backup directory and an explicit confirmation
+      ansible.builtin.assert:
+        that:
+          - etcd_restore_dir is defined
+          - etcd_restore_confirm | default('') == 'yes'
+        fail_msg: "Set etcd_restore_dir and etcd_restore_confirm=yes: the current etcd data is replaced."
+        quiet: true
+
+    - name: Check whether the control plane is running
+      ansible.builtin.stat:
+        path: /etc/kubernetes/admin.conf
+      register: etcd_restore_cluster
+
+    - name: Copy the snapshot to the node
+      ansible.builtin.copy:
+        src: "{{ etcd_restore_path }}/etcd.db"
+        dest: "{{ etcd_restore_snapshot }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Check the snapshot
+      ansible.builtin.command: etcdutl snapshot status "{{ etcd_restore_snapshot }}" -w table
+      changed_when: false
+
+    - name: Restore the cluster PKI on a reinstalled node
+      ansible.builtin.copy:
+        src: "{{ etcd_restore_path }}/pki/"
+        dest: /etc/kubernetes/pki/
+        owner: root
+        group: root
+        mode: "0600"
+        directory_mode: "0755"
+      when: not etcd_restore_cluster.stat.exists
+
+    - name: Restore the snapshot into a staging data directory
+      ansible.builtin.command: etcdutl snapshot restore "{{ etcd_restore_snapshot }}" --data-dir "{{ etcd_restore_staging }}"
+      args:
+        creates: "{{ etcd_restore_staging }}"
+
+    - name: Swap the data directory of the running etcd
+      when: etcd_restore_cluster.stat.exists
+      block:
+        # Moving the manifest out stops the static pod; kubelet restarts it when it comes back.
+        - name: Stop the etcd static pod
+          ansible.builtin.command: mv "{{ etcd_manifest }}" "{{ etcd_manifest_parked }}"
+          args:
+            removes: "{{ etcd_manifest }}"
+
+        - name: Wait for the etcd container to stop
+          ansible.builtin.command: crictl ps --name etcd -q
+          register: etcd_restore_ps
+          until: etcd_restore_ps.stdout == ""
+          retries: 30
+          delay: 5
+          changed_when: false
+
+        - name: Keep the previous data directory
+          ansible.builtin.command: mv "{{ etcd_data_dir }}" "{{ etcd_data_dir }}.before-restore-{{ ansible_facts.date_time.epoch }}"
+          args:
+            removes: "{{ etcd_data_dir }}"
+
+    - name: Move the restored data into place
+      ansible.builtin.command: mv "{{ etcd_restore_staging }}" "{{ etcd_data_dir }}"
+      args:
+        removes: "{{ etcd_restore_staging }}"
+        creates: "{{ etcd_data_dir }}"
+
+    - name: Start etcd and wait for the API server
+      when: etcd_restore_cluster.stat.exists
+      block:
+        - name: Start the etcd static pod
+          ansible.builtin.command: mv "{{ etcd_manifest_parked }}" "{{ etcd_manifest }}"
+          args:
+            removes: "{{ etcd_manifest_parked }}"
+
+        - name: Wait until the API server is ready
+          ansible.builtin.command: kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw /readyz
+          register: etcd_restore_ready
+          until: etcd_restore_ready.rc == 0
+          retries: 30
+          delay: 10
+          changed_when: false
+
+    - name: Point to the next step on a reinstalled node
+      ansible.builtin.debug:
+        msg: >-
+          PKI and data restored. Run site.yml with
+          -e kubeadm_init_extra_args=--ignore-preflight-errors=DirAvailable--var-lib-etcd,
+          then bootstrap-gitops.yml.
+      when: not etcd_restore_cluster.stat.exists

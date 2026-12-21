@@ -1,0 +1,37 @@
+# CI tools and checks. Locally run `mise install && mise run validate`.
+min_version = "2026.12.14"
+
+[settings]
+lockfile = true
+
+[tools]
+crane = "0.22.1"
+helm = "4.3.3"
+kubeconform = "0.8.0"
+kustomize = "5.8.3"
+yq = "4.55.1"
+terraform = "1.17.3"
+tflint = "0.66.0"
+uv = "0.14.0"
+
+[env]
+KUBE_VERSION = "1.36.0"
+# Python tools (Ansible, ansible-lint, yamllint) come from pyproject.toml + uv.lock.
+_.path = [".venv/bin"]
+
+[hooks]
+postinstall = "uv sync --locked"
+
+[tasks.validate]
+description = "All CI validations"
+depends = ["validate:*"]
+
+[tasks."validate:yaml"]
+description = "Strict yamllint across the repository"
+run = "yamllint --strict ."
+
+# ansible-lint installs requirements.yml and runs the playbook syntax check itself.
+[tasks."validate:ansible"]
+description = "ansible-lint, production profile"
+dir = "ansible"
+run = "ansible-lint"

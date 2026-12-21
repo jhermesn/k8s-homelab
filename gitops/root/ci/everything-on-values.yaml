@@ -1,0 +1,12 @@
+# Used only in CI (validate.yml) to enable optional components and render
+# conditional paths (Grafana Cloud and Spot workers).
+aws:
+  spotWorkers:
+    enabled: true
+grafanaCloud:
+  enabled: true
+istio:
+  enabled: true
+components:
+  falco: {enabled: true}
+  backstage: {enabled: true}

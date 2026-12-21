@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Run terraform fmt, validate, and tflint for each module"
+set -euo pipefail
+
+terraform fmt -check -recursive
+for m in terraform/modules/*/; do
+  echo "# $m"
+  terraform -chdir="$m" init -backend=false -input=false >/dev/null
+  terraform -chdir="$m" validate
+done
+tflint --init --config "$PWD/.tflint.hcl"
+tflint --recursive --chdir terraform/modules --config "$PWD/.tflint.hcl"

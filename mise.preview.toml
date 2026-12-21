@@ -1,0 +1,5 @@
+# Extra tools for the Argo CD diff preview (MISE_ENV=preview, diff-preview.yml).
+# argocd-diff-preview also needs Docker: it runs Argo CD in a kind cluster.
+[tools]
+"github:dag-andersen/argocd-diff-preview" = "0.2.20"
+kind = "0.31.0"

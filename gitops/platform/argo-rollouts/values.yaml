@@ -1,0 +1,12 @@
+# Progressive delivery: canary and blue-green. The dashboard has no login of its
+# own; it is published only behind Cloudflare Access (gateway/config routes).
+controller:
+  replicas: 1
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 256Mi}
+dashboard:
+  enabled: true
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {memory: 128Mi}

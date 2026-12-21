@@ -1,0 +1,6 @@
+# Pinned by tag and digest; Renovate updates both.
+images:
+  cloudflared:
+    repository: cloudflare/cloudflared
+    tag: 2026.12.2
+    digest: sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4

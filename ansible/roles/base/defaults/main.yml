@@ -1,0 +1,15 @@
+---
+base_packages:
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gpg
+  - jq
+  # Libraries required by kubernetes.core and community.crypto modules.
+  - python3-cryptography
+  - python3-kubernetes
+  - unattended-upgrades
+base_full_upgrade: false
+timezone: Etc/UTC
+# Laptop profile tasks (lid, CPU governor, SATA LPM, kdump).
+host_profile_laptop: false

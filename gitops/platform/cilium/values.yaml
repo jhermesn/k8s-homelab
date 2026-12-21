@@ -1,0 +1,79 @@
+# Cilium provides the eBPF CNI, kube-proxy replacement, Gateway API on hostNetwork, and Hubble.
+# The site sets k8sServiceHost, cluster.name, and ipv6.enabled (gitops/root/templates/_values.tpl).
+k8sServicePort: 6443
+kubeProxyReplacement: true
+ipam:
+  mode: kubernetes
+ipv4:
+  enabled: true
+routingMode: tunnel
+tunnelProtocol: vxlan
+# node-ip uses the tailnet (MTU 1280); Cilium accounts for VXLAN overhead.
+MTU: 1280
+
+operator:
+  replicas: 1
+  prometheus:
+    enabled: true
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {memory: 768Mi}
+
+prometheus:
+  enabled: true
+
+gatewayAPI:
+  enabled: true
+  hostNetwork:
+    enabled: true
+# The Gateway listener uses port 8080 (> 1023), so Envoy needs no NET_BIND_SERVICE.
+
+envoy:
+  enabled: true
+  prometheus:
+    enabled: true
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+hubble:
+  enabled: true
+  metrics:
+    enabled:
+      - dns
+      - drop
+      - tcp
+      - flow
+      - port-distribution
+      - "httpV2:exemplars=true;labelsContext=source_namespace,source_workload,destination_namespace,destination_workload"
+  relay:
+    enabled: true
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {memory: 128Mi}
+  ui:
+    enabled: true
+    backend:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
+    frontend:
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {memory: 64Mi}
+  tls:
+    auto:
+      # A CronJob generates these certificates instead of the Helm template,
+      # avoiding Argo CD diffs because genCA changes on every render.
+      method: cronJob
+
+# Istio Ambient compatibility (see istio.io ambient platform prerequisites).
+# Keep enabled so Istio does not require CNI changes.
+cni:
+  exclusive: false
+socketLB:
+  hostNamespaceOnly: true

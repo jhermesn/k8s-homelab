@@ -1,0 +1,90 @@
+# {{ ansible_managed }}
+# Changes made after cluster initialization are applied by the handler to the
+# API server manifest and kube-system/kubeadm-config, which `kubeadm upgrade`
+# uses. Manual edits to the static pod are reverted by the next upgrade.
+{% set node_ips = [tailscale_ipv4] + ([tailscale_ipv6] if cfg.cluster.dualStack and tailscale_ipv6 else []) %}
+{% set net = cfg.cluster.network %}
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: "{{ tailscale_ipv4 }}"
+  bindPort: 6443
+nodeRegistration:
+  criSocket: unix:///run/containerd/containerd.sock
+  kubeletExtraArgs:
+    # Tailnet IP reachable by AWS Spot workers for Cilium VXLAN and kubelet traffic.
+    - name: node-ip
+      value: "{{ node_ips | join(',') }}"
+skipPhases:
+  - addon/kube-proxy # Cilium faz kube-proxy replacement (eBPF)
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+clusterName: "{{ cfg.cluster.name }}"
+kubernetesVersion: "v{{ cfg.cluster.kubernetesVersion }}"
+controlPlaneEndpoint: "{{ cfg.cluster.apiEndpoint }}:6443"
+networking:
+{% if cfg.cluster.dualStack %}
+  podSubnet: "{{ net.podCIDRv4 }},{{ net.podCIDRv6 }}"
+  serviceSubnet: "{{ net.serviceCIDRv4 }},{{ net.serviceCIDRv6 }}"
+{% else %}
+  podSubnet: "{{ net.podCIDRv4 }}"
+  serviceSubnet: "{{ net.serviceCIDRv4 }}"
+{% endif %}
+apiServer:
+  certSANs:
+    - "{{ cfg.cluster.apiEndpoint }}"
+    - "{{ tailscale_ipv4 }}"
+    - "{{ ansible_facts.hostname }}"
+  extraArgs:
+    # Public OIDC issuer with discovery in S3. AWS validates ServiceAccount
+    # tokens and exchanges them for credentials through AssumeRoleWithWebIdentity (IRSA).
+    - name: service-account-issuer
+      value: "{{ kubeadm_oidc_issuer }}"
+    - name: service-account-jwks-uri
+      value: "{{ kubeadm_oidc_issuer }}/openid/v1/jwks"
+    - name: audit-policy-file
+      value: "{{ kubeadm_policies_dir }}/audit-policy.yaml"
+    - name: audit-log-path
+      value: "{{ kubeadm_audit_log_dir }}/audit.log"
+    - name: audit-log-maxage
+      value: "7"
+    - name: audit-log-maxbackup
+      value: "3"
+    - name: audit-log-maxsize
+      value: "50"
+    - name: encryption-provider-config
+      value: "{{ kubeadm_policies_dir }}/encryption-config.yaml"
+    - name: admission-control-config-file
+      value: "{{ kubeadm_policies_dir }}/admission-config.yaml"
+    - name: profiling
+      value: "false"
+  extraVolumes:
+    - name: policies
+      hostPath: "{{ kubeadm_policies_dir }}"
+      mountPath: "{{ kubeadm_policies_dir }}"
+      readOnly: true
+      pathType: DirectoryOrCreate
+    - name: audit-log
+      hostPath: "{{ kubeadm_audit_log_dir }}"
+      mountPath: "{{ kubeadm_audit_log_dir }}"
+      readOnly: false
+      pathType: DirectoryOrCreate
+controllerManager:
+  extraArgs:
+    - name: profiling
+      value: "false"
+scheduler:
+  extraArgs:
+    - name: profiling
+      value: "false"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+# CIS hardening: require the sysctl values set by the kernel role.
+protectKernelDefaults: true
+# Apply seccomp RuntimeDefault to containers without an explicit profile.
+seccompDefault: true
+readOnlyPort: 0
+rotateCertificates: true

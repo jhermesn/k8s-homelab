@@ -1,0 +1,89 @@
+# Cilium PodMonitor (agent, operator, envoy, hubble). The Cilium chart is
+# installed before the Prometheus Operator CRDs, so the monitors are defined here.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cilium
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/part-of
+        operator: In
+        values: [cilium]
+  namespaceSelector:
+    matchNames: [kube-system]
+  podMetricsEndpoints:
+    - port: prometheus
+    - port: hubble-metrics
+    - port: envoy-metrics
+{{- if .Values.grafanaCloud.enabled }}
+---
+# k8s-monitoring already runs kube-state-metrics and node-exporter (hostPort 9100).
+# Reuse them and normalize the job names for kube-prometheus-stack default rules.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kube-state-metrics
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  endpoints:
+    - port: http
+      honorLabels: true
+      relabelings:
+        - targetLabel: job
+          replacement: kube-state-metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: node-exporter
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: node-exporter
+  endpoints:
+    - port: metrics
+      relabelings:
+        - targetLabel: job
+          replacement: node-exporter
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: instance
+{{- end }}
+---
+# Example custom alerts. Add or edit PromQL rules here.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  groups:
+    - name: homelab.rules
+      rules:
+        - alert: CiliumDropsHigh
+          expr: sum(rate(hubble_drop_total[5m])) by (reason) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Cilium dropping packets ({{ "{{" }} $labels.reason {{ "}}" }})"
+        - alert: NodeMemoryPressureHomelab
+          expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node memory above 90% ({{ "{{" }} $labels.instance {{ "}}" }})"
