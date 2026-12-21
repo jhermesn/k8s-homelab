@@ -179,8 +179,8 @@ Merge the pull request that the site's Renovate opens, or run `uvx copier update
 | Task | Where |
 |---|---|
 | Version updates | Renovate pull requests (charts, images, actions, binaries) |
-| Kubernetes upgrade | [docs/runbooks/upgrade.md](docs/runbooks/upgrade.md) |
-| etcd backup and restore, node rebuild | [docs/runbooks/etcd-restore.md](docs/runbooks/etcd-restore.md) |
+| Kubernetes upgrade | `playbooks/upgrade.yml`; pre-checks in [docs/runbooks/upgrade.md](docs/runbooks/upgrade.md) |
+| etcd restore and node rebuild | `playbooks/etcd-restore.yml`; steps in [docs/runbooks/etcd-restore.md](docs/runbooks/etcd-restore.md) |
 | Secrets and rotation | [docs/secrets.md](docs/secrets.md) |
 | Audit log | `/var/log/kubernetes/audit/audit.log` on the node (policy in `ansible/roles/kubeadm/templates/audit-policy.yaml.j2`) |
 
