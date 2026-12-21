@@ -1,0 +1,44 @@
+---
+- name: Atualizar cache do apt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Full upgrade (opcional, base_full_upgrade=true)
+  ansible.builtin.apt:
+    upgrade: full
+  when: base_full_upgrade | bool
+
+- name: Pacotes base
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+
+- name: Timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Unattended upgrades (patches de segurança automáticos)
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Desabilitar swap agora (requisito do kubelet sem NodeSwap)
+  ansible.builtin.command: swapoff -a
+  when: ansible_facts.swaptotal_mb | int > 0
+  changed_when: true
+
+- name: Remover swap do fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\sswap\s.*)$'
+    replace: '# \1'
+
+- name: Perfil notebook
+  ansible.builtin.include_tasks: laptop.yml
+  when: host_profile_laptop | bool

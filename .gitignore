@@ -13,3 +13,4 @@ kubeconfig.yaml
 *.tfvars
 !*.tfvars.example
 terraform/backend.hcl
+.collections/

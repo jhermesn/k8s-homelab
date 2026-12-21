@@ -1,0 +1,66 @@
+---
+- name: Diretórios de políticas e audit
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop: ["{{ kubeadm_policies_dir }}", "{{ kubeadm_audit_log_dir }}"]
+
+- name: Chave de criptografia de Secrets (SSM, gerada pelo Terraform)
+  ansible.builtin.set_fact:
+    kubeadm_encryption_key: "{{ lookup('amazon.aws.ssm_parameter', kubeadm_encryption_key_param, region=cfg.aws.region) }}"
+  no_log: true
+  delegate_to: localhost
+  become: false
+
+- name: Políticas do kube-apiserver
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ kubeadm_policies_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [audit-policy.yaml, admission-config.yaml, encryption-config.yaml]
+  no_log: "{{ item == 'encryption-config.yaml' }}"
+  notify: Restart kube-apiserver
+
+- name: Config do kubeadm
+  ansible.builtin.template:
+    src: kubeadm-config.yaml.j2
+    dest: "{{ kubeadm_config_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: kubeadm_config
+
+- name: Cluster já inicializado?
+  ansible.builtin.stat:
+    path: /etc/kubernetes/admin.conf
+  register: kubeadm_admin_conf
+
+- name: Reconfigurar control plane existente
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - kubeadm init phase control-plane all --config {{ kubeadm_config_path }}
+    - kubeadm init phase upload-config kubeadm --config {{ kubeadm_config_path }}
+  when: kubeadm_admin_conf.stat.exists and kubeadm_config is changed
+  changed_when: true
+
+- name: Kubeadm init
+  ansible.builtin.command: kubeadm init --config {{ kubeadm_config_path }}
+  when: not kubeadm_admin_conf.stat.exists
+  changed_when: true
+
+- name: Kubeconfig do usuário
+  ansible.builtin.include_tasks: kubeconfig.yml
+
+- name: Control plane agendável (single node)
+  ansible.builtin.command: >-
+    kubectl --kubeconfig /etc/kubernetes/admin.conf
+    taint nodes {{ ansible_facts.hostname }} node-role.kubernetes.io/control-plane:NoSchedule-
+  register: kubeadm_untaint
+  changed_when: "'untainted' in kubeadm_untaint.stdout"
+  failed_when: kubeadm_untaint.rc != 0 and 'not found' not in kubeadm_untaint.stderr
+  when: kubeadm_schedulable_control_plane | bool

@@ -1,0 +1,46 @@
+---
+- name: Chave do repo Tailscale
+  ansible.builtin.get_url:
+    url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_facts.distribution_release }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+
+- name: Repo apt Tailscale
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    content: >
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+      https://pkgs.tailscale.com/stable/ubuntu {{ ansible_facts.distribution_release }} main
+    owner: root
+    group: root
+    mode: "0644"
+  register: tailscale_repo
+
+- name: Instalar tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: "{{ tailscale_repo is changed }}"
+
+- name: Habilitar tailscaled
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started
+
+# `tailscale up` é interativo (login) ou exige authkey: fica manual, uma vez.
+- name: Ler IPs da tailnet
+  ansible.builtin.command: tailscale ip
+  register: tailscale_ips
+  changed_when: false
+  failed_when: false
+
+- name: Exigir tailscale up
+  ansible.builtin.assert:
+    that: tailscale_ips.rc == 0 and tailscale_ips.stdout_lines | length > 0
+    fail_msg: "Rode `sudo tailscale up` no host (uma vez) e repita o playbook."
+
+- name: Expor IPs da tailnet para os outros roles
+  ansible.builtin.set_fact:
+    tailscale_ipv4: "{{ tailscale_ips.stdout_lines | select('match', '^100\\.') | first }}"
+    tailscale_ipv6: "{{ tailscale_ips.stdout_lines | select('search', ':') | first | default('') }}"

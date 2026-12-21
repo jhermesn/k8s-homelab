@@ -1,0 +1,9 @@
+---
+- name: Restart logind
+  ansible.builtin.systemd_service:
+    name: systemd-logind
+    state: restarted
+
+- name: Update grub
+  ansible.builtin.command: update-grub
+  changed_when: true

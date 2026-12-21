@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+# Aplicado UMA vez. Depois o próprio chart gitops/root renderiza este
+# Application (self-managed) a partir do cluster-config.yaml do site.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ cfg.template.repoURL }}
+      targetRevision: {{ cfg.template.revision }}
+      path: gitops/root
+      helm:
+        valueFiles:
+          - $site/cluster-config.yaml
+    - repoURL: {{ cfg.site.repoURL }}
+      targetRevision: {{ cfg.site.revision }}
+      ref: site
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

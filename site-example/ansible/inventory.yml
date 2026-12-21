@@ -1,0 +1,9 @@
+---
+all:
+  children:
+    control_plane:
+      hosts:
+        homelab:
+          # Primeiro run pela LAN; depois de `tailscale up` e ssh_only_via_tailscale=true, pela tailnet.
+          ansible_host: 192.0.2.10
+          ansible_user: <USER>
