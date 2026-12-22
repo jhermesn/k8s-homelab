@@ -24,3 +24,27 @@ resource "cloudflare_zero_trust_access_application" "this" {
     precedence = 1
   }]
 }
+
+# The most specific Access application wins, so this one opens a hostname that a
+# wildcard application (*.<domain>) would otherwise put behind the login.
+resource "cloudflare_zero_trust_access_policy" "everyone" {
+  count      = anytrue([for h in var.hostnames : h.public]) ? 1 : 0
+  account_id = var.account_id
+  name       = "${var.tunnel_name}-everyone"
+  decision   = "bypass"
+  include    = [{ everyone = {} }]
+}
+
+resource "cloudflare_zero_trust_access_application" "public" {
+  for_each             = { for k, v in var.hostnames : k => v if v.public }
+  account_id           = var.account_id
+  name                 = "${var.tunnel_name}-${each.key}"
+  type                 = "self_hosted"
+  domain               = "${each.key}.${var.domain}"
+  app_launcher_visible = false
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.everyone[0].id
+    precedence = 1
+  }]
+}
