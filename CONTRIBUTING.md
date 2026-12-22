@@ -17,6 +17,10 @@ Thanks for helping improve the template. Start with [AGENTS.md](AGENTS.md): it p
 
 `main` accepts changes only through pull requests whose `validate` checks pass, and every commit on it must be signed. Pull requests with unsigned commits are squash-merged. The diff preview comment shows what each change does to the rendered manifests.
 
+## Releases
+
+Merging to `main` publishes the release. The commit types decide the version: `fix` raises the patch, `feat` the minor, and a breaking change (`feat!` or a `BREAKING CHANGE:` footer) the major. Other types, such as `docs` and `ci`, do not publish anything.
+
 ## Reporting bugs and ideas
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Use the issue forms. For security problems, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.

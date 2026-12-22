@@ -1,0 +1,34 @@
+# On every merge to main, semantic-release reads the Conventional Commits since the
+# last tag and, when there is a feat, a fix or a breaking change, creates the next
+# tag and its GitHub release.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      issues: write # comments on the issues and pull requests a release includes
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          semantic_version: 25.0.9
+          skip_npm_plugin: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
