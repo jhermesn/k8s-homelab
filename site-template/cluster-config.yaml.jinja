@@ -54,7 +54,8 @@ cloudflare:
   accessEmails:
     - {{ access_email }}
   # Subdomains published through the tunnel (the Gateway routes them by HTTPRoute).
-  # access: true requires Zero Trust Access login. Add application hostnames here.
+  # access: true requires Zero Trust Access login. public: true opens a hostname to everyone
+  # even when a wildcard Access application covers the domain. Add application hostnames here.
   hostnames:
     argocd: {access: true}
     hubble: {access: true}

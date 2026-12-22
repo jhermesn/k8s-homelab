@@ -182,7 +182,7 @@ Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<na
 
 1. Copy `apps/hello` (canary Rollout, HTTPRoute, CiliumNetworkPolicy) to `apps/<name>/` and adapt it.
 2. If it needs a secret, write the value to SSM under `<prefix>/apps/<name>/` and add an `ExternalSecret` that reads it from the `aws-ssm` ClusterSecretStore ([example](docs/secrets.md#application-secrets)). Only the reference goes in Git.
-3. Publish the hostname in `cloudflare.hostnames` (`cluster-config.yaml`); `access: true` puts it behind the Cloudflare Access login.
+3. Publish the hostname in `cloudflare.hostnames` (`cluster-config.yaml`); `access: true` puts it behind the Cloudflare Access login, and `public: true` opens it even if a wildcard Access application covers your domain.
 
 The merge creates the DNS record and Argo CD deploys the app.
 

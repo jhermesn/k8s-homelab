@@ -25,10 +25,16 @@ variable "origin_service" {
 }
 
 variable "hostnames" {
-  description = "Subdomains published through the tunnel; access=true requires Zero Trust Access login"
+  description = "Subdomains published through the tunnel; access=true requires Zero Trust Access login, public=true skips a wildcard Access application of the zone"
   type = map(object({
     access = bool
+    public = optional(bool, false)
   }))
+
+  validation {
+    condition     = alltrue([for h in var.hostnames : !(h.access && h.public)])
+    error_message = "A hostname cannot set both access and public."
+  }
 }
 
 variable "access_emails" {
