@@ -27,7 +27,16 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
+  # Argo CD adds these finalizers to children whose charts have pre- or post-delete hooks.
+  # Removing them would skip the hooks and start an endless sync.
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Application
+      jqPathExpressions:
+        - '.metadata.finalizers[]? | select(test("^(pre|post)-delete-finalizer[.]argocd[.]argoproj[.]io"))'
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
