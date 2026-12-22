@@ -14,3 +14,32 @@ spec:
       allowedRoutes:
         namespaces:
           from: All # Single-operator setup; restrict with a Selector for multi-tenant clusters
+    {{- /* One listener per hostname, so only routes that ask for that hostname attach. */}}
+    {{- range .Values.privateHostnames }}
+    - name: private-{{ . }}
+      hostname: {{ printf "%s.%s" . $.Values.cluster.domain | quote }}
+      port: 8443
+      protocol: HTTPS
+      tls:
+        certificateRefs: [{name: private-hostnames}]
+      allowedRoutes:
+        namespaces:
+          from: All
+    {{- end }}
+{{- with .Values.privateHostnames }}
+---
+# Apps reachable only over Tailscale: DNS points at the node's tailnet address and UFW
+# blocks 8443 on the LAN. The certificate comes from Let's Encrypt through DNS-01.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: private-hostnames
+  namespace: gateway
+spec:
+  secretName: private-hostnames
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+  dnsNames:
+    {{- range . }}
+    - {{ printf "%s.%s" . $.Values.cluster.domain | quote }}
+    {{- end }}
+{{- end }}

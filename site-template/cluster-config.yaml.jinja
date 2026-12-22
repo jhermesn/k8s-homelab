@@ -54,6 +54,9 @@ cloudflare:
   # Email addresses allowed through Zero Trust Access for UIs (Argo CD, Hubble, Prometheus, etc.).
   accessEmails:
     - {{ access_email }}
+  # Subdomains that open only with Tailscale on, at https://<name>.<domain>:8443. The name is
+  # visible in public DNS and points at the node's tailnet address.
+  privateHostnames: []
   # Subdomains published through the tunnel (the Gateway routes them by HTTPRoute).
   # access: true requires Zero Trust Access login. public: true opens a hostname to everyone
   # even when a wildcard Access application covers the domain. Add application hostnames here.

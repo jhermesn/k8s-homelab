@@ -100,7 +100,7 @@ components:
     wave: -2
     dir: local-path-provisioner
     namespace: local-path-storage
-    psa: privileged # helper pods montam hostPath
+    psa: privileged # helper pods mount hostPath
     manifests: true
 
   kyverno:
@@ -181,7 +181,7 @@ components:
     wave: 0
     dir: trivy-operator
     namespace: trivy-system
-    psa: privileged # node-collector (CIS) monta paths do host
+    psa: privileged # node-collector (CIS) mounts host paths
     chart:
       repo: https://aquasecurity.github.io/helm-charts/
       name: trivy-operator

@@ -10,3 +10,5 @@ istio:
 components:
   falco: {enabled: true}
   backstage: {enabled: true}
+cloudflare:
+  privateHostnames: [notes]
