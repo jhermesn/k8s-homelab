@@ -38,6 +38,18 @@ resource "cloudflare_dns_record" "this" {
   comment  = "Managed by Terraform (tunnel ${var.tunnel_name})"
 }
 
+# Not proxied and not in the tunnel: the address answers only inside the tailnet.
+resource "cloudflare_dns_record" "private" {
+  for_each = var.private_hostnames
+  zone_id  = var.zone_id
+  name     = "${each.value}.${var.domain}"
+  type     = "A"
+  content  = var.private_address
+  proxied  = false
+  ttl      = 300
+  comment  = "Managed by Terraform (Tailscale only)"
+}
+
 data "cloudflare_zero_trust_tunnel_cloudflared_token" "this" {
   account_id = var.account_id
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.this.id

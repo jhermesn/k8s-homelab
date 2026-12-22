@@ -37,6 +37,18 @@ variable "hostnames" {
   }
 }
 
+variable "private_hostnames" {
+  description = "Subdomains that resolve to private_address, for apps reachable only over Tailscale"
+  type        = set(string)
+  default     = []
+}
+
+variable "private_address" {
+  description = "Tailscale IPv4 of the node, for private_hostnames"
+  type        = string
+  default     = null
+}
+
 variable "access_emails" {
   description = "Email addresses authorized by Zero Trust Access"
   type        = list(string)

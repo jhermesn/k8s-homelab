@@ -55,6 +55,8 @@ module "cloudflare" {
   domain                     = local.cfg.cluster.domain
   tunnel_name                = local.cfg.cloudflare.tunnelName
   hostnames                  = local.cfg.cloudflare.hostnames
+  private_hostnames          = local.cfg.cloudflare.privateHostnames
+  private_address            = local.cfg.cluster.apiEndpoint
   access_emails              = local.cfg.cloudflare.accessEmails
   tunnel_token_ssm_parameter = "${local.cfg.aws.ssmPrefix}/cloudflared/tunnel-token"
   kms_key_arn                = data.aws_kms_alias.cluster.target_key_arn

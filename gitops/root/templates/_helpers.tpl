@@ -34,6 +34,7 @@ arn:aws:iam::{{ .root.aws.accountId }}:role/{{ .root.cluster.name }}-{{ .name }}
 cluster: {{ toYaml .Values.cluster | nindent 2 }}
 aws: {{ toYaml .Values.aws | nindent 2 }}
 grafanaCloud: {{ toYaml .Values.grafanaCloud | nindent 2 }}
+privateHostnames: {{ (.Values.cloudflare | default dict).privateHostnames | default list | toJson }}
 roles:
   externalSecrets: {{ include "root.roleArn" (dict "root" .Values "name" "external-secrets") }}
   clusterAutoscaler: {{ include "root.roleArn" (dict "root" .Values "name" "cluster-autoscaler") }}

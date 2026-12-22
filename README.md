@@ -187,6 +187,8 @@ Each directory in `<site>/apps/<name>/` becomes an Application in namespace `<na
 
 The merge creates the DNS record and Argo CD deploys the app.
 
+For an app that should open only with Tailscale on, list its name in `cloudflare.privateHostnames` instead of `hostnames`. It gets a Let's Encrypt certificate and answers at `https://<name>.<domain>:8443`.
+
 ### Turning components on or off
 
 Set `components.<name>.enabled` in `cluster-config.yaml` (`istio.enabled` for the four Istio charts). Turning one off removes its Application and resources. Names and defaults are in [gitops/root/values.yaml](gitops/root/values.yaml).
