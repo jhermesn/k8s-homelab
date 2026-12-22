@@ -46,6 +46,11 @@
   ],
   "packageRules": [
     {
+      "description": "Updates that reach a site are fixes, so they produce a release",
+      "matchFileNames": ["ansible/**", "gitops/**", "site-template/**", "terraform/**"],
+      "semanticCommitType": "fix"
+    },
+    {
       "description": "Ansible downloads pin a SHA-256 next to the version: the PR needs the new checksum before merging",
       "matchDepNames": ["etcd-io/etcd", "helm/helm"],
       "prBodyNotes": ["Update the matching `*_sha256` (from the release checksums file) before merging."]
