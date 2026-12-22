@@ -38,6 +38,7 @@ aws:
   oidcBucket: {{ bucket_prefix }}-k8s-oidc
   etcdBackupBucket: {{ bucket_prefix }}-k8s-etcd-backup
   etcdBackupRetentionDays: 14
+  volumeBackupBucket: {{ bucket_prefix }}-k8s-volume-backup
   spotWorkers:
     enabled: true
     # Multiple instance types improve Spot capacity availability (price-capacity-optimized).

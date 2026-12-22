@@ -45,6 +45,7 @@ module "aws" {
   oidc_bucket_name           = local.cfg.aws.oidcBucket
   etcd_backup_bucket_name    = local.cfg.aws.etcdBackupBucket
   etcd_backup_retention_days = local.cfg.aws.etcdBackupRetentionDays
+  volume_backup_bucket_name  = local.cfg.aws.volumeBackupBucket
   spot_workers = {
     enabled         = local.cfg.aws.spotWorkers.enabled
     instance_types  = local.cfg.aws.spotWorkers.instanceTypes

@@ -8,7 +8,7 @@
 - Cilium as CNI and kube-proxy replacement, with Gateway API for ingress.
 - Argo CD managing every in-cluster component as an app-of-apps.
 - Public access through Cloudflare Tunnel and Cloudflare Access; admin access through Tailscale.
-- AWS for state, secrets (SSM + KMS), etcd backups (S3), workload identity (IRSA) and optional Spot workers.
+- AWS for state, secrets (SSM + KMS), backups of etcd and app volumes (S3), workload identity (IRSA) and optional Spot workers.
 - Optional add-ons (Falco, Istio Ambient, Backstage), off by default.
 
 ## How it is used

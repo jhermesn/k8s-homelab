@@ -13,6 +13,11 @@ locals {
         service_account = "etcd-backup"
         policy          = data.aws_iam_policy_document.etcd_backup.json
       }
+      volume-backup = {
+        namespace       = "kube-system"
+        service_account = "volume-backup"
+        policy          = data.aws_iam_policy_document.volume_backup.json
+      }
     },
     var.spot_workers.enabled ? {
       cluster-autoscaler = {
@@ -111,5 +116,21 @@ data "aws_iam_policy_document" "join_token_publisher" {
     sid       = "SecureStringWithCMK"
     actions   = ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey"]
     resources = [var.kms_key_arn]
+  }
+}
+
+data "aws_iam_policy_document" "volume_backup" {
+  # restic reads the repository to deduplicate and deletes data past its retention.
+  # No s3:DeleteObjectVersion: deleted data remains as noncurrent versions.
+  statement {
+    sid       = "ListRepository"
+    actions   = ["s3:ListBucket", "s3:GetBucketLocation"]
+    resources = [module.volume_backup.s3_bucket_arn]
+  }
+
+  statement {
+    sid       = "ReadWriteRepository"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${module.volume_backup.s3_bucket_arn}/*"]
   }
 }

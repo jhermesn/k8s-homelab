@@ -33,6 +33,11 @@ variable "etcd_backup_bucket_name" {
   type        = string
 }
 
+variable "volume_backup_bucket_name" {
+  description = "Private bucket for the restic repository with the application volumes"
+  type        = string
+}
+
 variable "etcd_backup_retention_days" {
   description = "Snapshot retention period in days"
   type        = number

@@ -38,6 +38,7 @@ roles:
   externalSecrets: {{ include "root.roleArn" (dict "root" .Values "name" "external-secrets") }}
   clusterAutoscaler: {{ include "root.roleArn" (dict "root" .Values "name" "cluster-autoscaler") }}
   etcdBackup: {{ include "root.roleArn" (dict "root" .Values "name" "etcd-backup") }}
+  volumeBackup: {{ include "root.roleArn" (dict "root" .Values "name" "volume-backup") }}
   joinTokenPublisher: {{ include "root.roleArn" (dict "root" .Values "name" "join-token-publisher") }}
 components:
 {{- range $name, $c := .Values.components }}

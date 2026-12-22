@@ -1,0 +1,4 @@
+apiVersion: v2
+name: volume-backup-config
+description: Daily encrypted backup of every local-path volume to S3 with restic and IRSA
+version: 0.1.0

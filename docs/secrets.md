@@ -17,12 +17,13 @@ etcd stores Secrets encrypted with secretbox (`EncryptionConfiguration`).
 | `<prefix>/spot-worker/tailscale-authkey` | TF aws (placeholder) | you, if `spotWorkers.enabled` | Spot worker user data |
 | `<prefix>/cloudflared/tunnel-token` | TF cloudflare (actual value) | automatic | cloudflared |
 | `<prefix>/kube-apiserver/encryption-key` | TF aws (`random_bytes`) | automatic | Ansible → EncryptionConfiguration |
+| `<prefix>/volume-backup/restic-password` | TF aws (`random_bytes`) | automatic | volume-backup CronJob; needed to restore |
 | `<prefix>/spot-worker/kubeadm-token` | `join-token` CronJob in kube-system (rotates every 12 h) | automatic | Spot worker user data |
 | `<prefix>/spot-worker/kubeadm-ca-cert-hash` | Ansible (`String`, not a secret) | automatic | Spot worker user data |
 
 Parameters that you populate start as `CHANGE_ME`. Terraform writes that placeholder through a
 write-only argument (`value_wo`) and never reads the value back, so what you set **stays out of tfvars
-and state**. The two values that Terraform generates, the tunnel token and the encryption key, are in
+and state**. The values that Terraform generates (tunnel token, encryption key, restic password) are in
 the state, in the private KMS-encrypted bucket.
 
 ## Populate or rotate
