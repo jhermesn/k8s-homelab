@@ -45,20 +45,20 @@ spec:
           {{- $siteValues | nindent 10 }}
         {{- end }}
     - repoURL: {{ $.Values.template.repoURL }}
-      targetRevision: {{ $.Values.template.revision }}
+      targetRevision: {{ $.Values.template.revision | quote }}
       ref: template
     - repoURL: {{ $.Values.site.repoURL }}
-      targetRevision: {{ $.Values.site.revision }}
+      targetRevision: {{ $.Values.site.revision | quote }}
       ref: site
     {{- end }}
     {{- if $c.manifests }}
     - repoURL: {{ $.Values.template.repoURL }}
-      targetRevision: {{ $.Values.template.revision }}
+      targetRevision: {{ $.Values.template.revision | quote }}
       path: {{ $base }}/manifests
     {{- end }}
     {{- if $c.config }}
     - repoURL: {{ $.Values.template.repoURL }}
-      targetRevision: {{ $.Values.template.revision }}
+      targetRevision: {{ $.Values.template.revision | quote }}
       path: {{ $base }}/config
       helm:
         releaseName: {{ $c.dir }}-config

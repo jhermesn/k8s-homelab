@@ -9,13 +9,13 @@ spec:
   project: default
   sources:
     - repoURL: {{ cfg.template.repoURL }}
-      targetRevision: {{ cfg.template.revision }}
+      targetRevision: {{ cfg.template.revision | string | to_json }}
       path: gitops/root
       helm:
         valueFiles:
           - $site/cluster-config.yaml
     - repoURL: {{ cfg.site.repoURL }}
-      targetRevision: {{ cfg.site.revision }}
+      targetRevision: {{ cfg.site.revision | string | to_json }}
       ref: site
   destination:
     server: https://kubernetes.default.svc
