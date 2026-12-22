@@ -145,6 +145,13 @@ components:
     namespace: kube-system
     config: true
 
+  volumeBackup:
+    enabled: true
+    wave: 0
+    dir: volume-backup
+    namespace: kube-system
+    config: true
+
   clusterAutoscaler:
     enabled: true
     wave: 0

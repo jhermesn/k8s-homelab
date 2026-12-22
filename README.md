@@ -42,7 +42,7 @@ A request reaches the node without any open port: `cloudflared` keeps an outboun
 
 ![IRSA without EKS: Ansible publishes the JWKS to a public S3 bucket; the kube-apiserver signs the pod's token; the pod exchanges it at AWS STS, which checks the signature against the bucket, and gets temporary credentials for SSM or S3](docs/assets/diagrams/irsa.drawio.svg)
 
-EKS hosts the OIDC discovery documents for you; here a public S3 bucket does it. The kube-apiserver signs ServiceAccount tokens with that bucket as issuer, and AWS STS trusts it through an IAM OIDC provider. Each component (External Secrets, the etcd backup job, cluster-autoscaler) assumes its own narrowly scoped role.
+EKS hosts the OIDC discovery documents for you; here a public S3 bucket does it. The kube-apiserver signs ServiceAccount tokens with that bucket as issuer, and AWS STS trusts it through an IAM OIDC provider. Each component (External Secrets, the backup jobs, cluster-autoscaler) assumes its own narrowly scoped role.
 
 ### How a Spot worker joins
 
@@ -111,6 +111,7 @@ Wave is the Argo CD sync order. Add-ons are off by default.
 | Kyverno + policies | Rejects `:latest` images, missing requests/limits and privileged pods | on | -2/-1 |
 | cloudflared | Outbound tunnel to Cloudflare | on | 0 |
 | etcd-backup | Nightly etcd snapshot and PKI copy to S3 | on | 0 |
+| volume-backup | Nightly encrypted copy of every app volume to S3, with restic | on | 0 |
 | cluster-autoscaler + Node Termination Handler | Adds Spot workers for pending pods, drains them before interruption, and rotates their join token | if `spotWorkers` | 0 |
 | Trivy Operator | Scans workloads for vulnerabilities and misconfiguration | on | 0 |
 | kube-prometheus-stack | Prometheus and Alertmanager, no Grafana, 2-day retention | on | 0 |
@@ -201,6 +202,7 @@ Merge the pull request that the site's Renovate opens, or run `uvx copier update
 | Version updates | Renovate pull requests (charts, images, actions, binaries) |
 | Kubernetes upgrade | `playbooks/upgrade.yml`; pre-checks in [docs/runbooks/upgrade.md](docs/runbooks/upgrade.md) |
 | etcd restore and node rebuild | `playbooks/etcd-restore.yml`; steps in [docs/runbooks/etcd-restore.md](docs/runbooks/etcd-restore.md) |
+| App data restore | [docs/runbooks/volume-restore.md](docs/runbooks/volume-restore.md) |
 | Secrets and rotation | [docs/secrets.md](docs/secrets.md) |
 | Audit log | `/var/log/kubernetes/audit/audit.log` on the node (policy in `ansible/roles/kubeadm/templates/audit-policy.yaml.j2`) |
 
@@ -210,7 +212,7 @@ There is no paid control plane: EKS charges USD 0.10/h, about **USD 73/month**, 
 
 ```text
 USD/month ≈ 1.00                          # CMK (KMS)
-          + 0.023 × GB_backup             # S3 Standard (snapshots × retention)
+          + 0.023 × GB_backup             # S3 Standard (etcd snapshots × retention, plus app volumes)
           + 0.03 × max(0, KMS_requests − 20,000) / 10,000
           + H × (P_spot + 0.0022 + 0.005)  # H = Spot worker hours per month
                                            # 0.0022 = 20 GiB gp3 per hour; 0.005 = public IPv4 per hour

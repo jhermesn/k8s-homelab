@@ -1,0 +1,9 @@
+# Pinned by tag and digest; Renovate updates both.
+images:
+  restic:
+    repository: restic/restic
+    tag: 0.20.0
+    digest: sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
+# Metrics are large, short-lived and also in Grafana Cloud when it is enabled.
+excludeNamespaces: [monitoring]
+retention: {daily: 7, weekly: 4, monthly: 6}

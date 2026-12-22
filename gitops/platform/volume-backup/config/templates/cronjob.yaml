@@ -1,0 +1,102 @@
+# Backs up the folder where local-path keeps every PersistentVolume, so a new app is
+# covered without any configuration. restic encrypts and deduplicates on the node.
+# Restore: docs/runbooks/volume-restore.md
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: volume-backup
+  namespace: kube-system
+  annotations:
+    eks.amazonaws.com/role-arn: {{ .Values.roles.volumeBackup }}
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: volume-backup
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-ssm}
+  target: {name: volume-backup}
+  data:
+    - secretKey: password
+      remoteRef: {key: {{ .Values.aws.ssmPrefix }}/volume-backup/restic-password}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: volume-backup
+  namespace: kube-system
+spec:
+  schedule: "45 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: volume-backup
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          securityContext:
+            runAsUser: 0
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: restic
+              image: "{{ with .Values.images.restic }}{{ .repository }}:{{ .tag }}@{{ .digest }}{{ end }}"
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  restic cat config >/dev/null 2>&1 || restic init
+                  restic unlock
+                  restic backup /volumes --host "${CLUSTER}" {{- range .Values.excludeNamespaces }} --exclude '/volumes/pvc-*_{{ . }}_*'{{ end }}
+                  restic forget --prune --group-by host {{- range $period, $count := .Values.retention }} --keep-{{ $period }} {{ $count }}{{ end }}
+                  restic check
+              env:
+                - {name: CLUSTER, value: {{ .Values.cluster.name | quote }}}
+                - {name: RESTIC_REPOSITORY, value: {{ printf "s3:https://s3.%s.amazonaws.com/%s" .Values.aws.region .Values.aws.volumeBackupBucket | quote }}}
+                - {name: RESTIC_PASSWORD_FILE, value: /var/run/secrets/restic/password}
+                - {name: RESTIC_CACHE_DIR, value: /tmp}
+                - {name: AWS_REGION, value: {{ .Values.aws.region | quote }}}
+                - {name: AWS_ROLE_ARN, value: {{ .Values.roles.volumeBackup | quote }}}
+                - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/secrets/sts/token}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                # Read files of any owner; every write capability stays dropped.
+                capabilities: {drop: ["ALL"], add: [DAC_READ_SEARCH]}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              volumeMounts:
+                - {name: volumes, mountPath: /volumes, readOnly: true}
+                - {name: password, mountPath: /var/run/secrets/restic, readOnly: true}
+                - {name: sts-token, mountPath: /var/run/secrets/sts, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: volumes
+              hostPath: {path: /opt/local-path-provisioner, type: DirectoryOrCreate}
+            - name: password
+              secret: {secretName: volume-backup}
+            - name: tmp
+              emptyDir: {sizeLimit: 2Gi}
+            - name: sts-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: sts.amazonaws.com
+                      expirationSeconds: 3600
+                      path: token

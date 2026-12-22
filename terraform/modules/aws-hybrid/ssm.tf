@@ -49,3 +49,17 @@ resource "aws_ssm_parameter" "encryption_key" {
   key_id      = var.kms_key_arn
   tags        = local.tags
 }
+
+# Password of the restic repository. Without it the volume backups cannot be read.
+resource "random_bytes" "restic_password" {
+  length = 32
+}
+
+resource "aws_ssm_parameter" "restic_password" {
+  name        = "${var.ssm_prefix}/volume-backup/restic-password"
+  description = "restic repository password (application volume backups)"
+  type        = "SecureString"
+  value       = random_bytes.restic_password.base64
+  key_id      = var.kms_key_arn
+  tags        = local.tags
+}
