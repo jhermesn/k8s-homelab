@@ -5,7 +5,23 @@ backstage:
     registry: ghcr.io
     repository: backstage/backstage
     tag: 1.55.2@sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3
+  # Replaces the image's app-config.yaml: nothing from that file is loaded.
   appConfig:
+    app:
+      title: Backstage
+      # Enables the plugins bundled in the image; the sidebar fails without them.
+      packages: all
+      extensions:
+        - app/routes:
+            config:
+              redirects:
+                - {from: /, to: /catalog}
+    auth:
+      providers:
+        # The image's sign-in page offers only the guest user, disabled by default
+        # in production. Keep the hostname behind Cloudflare Access.
+        guest:
+          dangerouslyAllowOutsideDevelopment: true
     backend:
       database:
         client: better-sqlite3
