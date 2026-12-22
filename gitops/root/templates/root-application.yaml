@@ -16,13 +16,13 @@ spec:
   project: default
   sources:
     - repoURL: {{ .Values.template.repoURL }}
-      targetRevision: {{ .Values.template.revision }}
+      targetRevision: {{ .Values.template.revision | quote }}
       path: gitops/root
       helm:
         valueFiles:
           - $site/cluster-config.yaml
     - repoURL: {{ .Values.site.repoURL }}
-      targetRevision: {{ .Values.site.revision }}
+      targetRevision: {{ .Values.site.revision | quote }}
       ref: site
   destination:
     server: https://kubernetes.default.svc

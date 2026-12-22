@@ -8,7 +8,8 @@
 template:
   repoURL: {{ template_repo }}
   # Template tag the site was generated from; `copier update` (or its Renovate pull request) moves it.
-  revision: {{ _commit }}
+  # Quoted: an untagged commit hash can be all digits, which YAML reads as a number.
+  revision: "{{ _commit }}"
 
 site:
   # SSH read-only deploy key (private key in SSM: <ssmPrefix>/argocd/site-repo-ssh-key)
