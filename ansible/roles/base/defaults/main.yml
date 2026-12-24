@@ -13,3 +13,6 @@ base_full_upgrade: false
 timezone: Etc/UTC
 # Laptop profile tasks (lid, CPU governor, SATA LPM, kdump).
 host_profile_laptop: false
+# Laptop profile: SATA speed limit in Gbps ("1.5" or "3.0"); empty keeps the negotiated speed.
+# Lower it when the kernel log shows BadCRC errors on a disk whose SMART data is healthy.
+sata_link_speed: ""
