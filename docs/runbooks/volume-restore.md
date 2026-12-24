@@ -2,7 +2,7 @@
 
 The `volume-backup` CronJob in kube-system runs [restic](https://restic.net) every night at 03:45 UTC over
 `/opt/local-path-provisioner`, where every PersistentVolume lives, and writes to the encrypted repository in
-`s3://<volumeBackupBucket>`. It keeps 7 daily, 4 weekly and 6 monthly snapshots. Metrics (`monitoring`) are left out.
+`s3://<volumeBackupBucket>`. It keeps 7 daily, 4 weekly and 6 monthly snapshots. Metrics (`monitoring`) and the Trivy vulnerability database (`trivy-system`) are left out.
 
 Files are copied while the apps run. An app with a database should also write dumps into its volume, because a
 copy of a busy database file may not open.
