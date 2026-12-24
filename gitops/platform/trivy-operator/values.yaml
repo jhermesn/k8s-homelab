@@ -2,14 +2,24 @@ operator:
   replicas: 1
   # Run one scan at a time; each Trivy job can use up to 1 GiB.
   scanJobsConcurrentLimit: 1
+  # Scans query one server that keeps the vulnerability database on a volume.
+  # Without it every job writes its own copy, which saturated the disk
+  # and stalled the API server.
+  builtInTrivyServer: true
 
-# The operator caches every watched resource; 256Mi was OOMKilled with the add-ons on.
+# The operator caches every watched resource; 512Mi was OOMKilled with the add-ons on.
 resources:
   requests: {cpu: 50m, memory: 256Mi}
-  limits: {memory: 512Mi}
+  limits: {memory: 1Gi}
 
 # The default 500M limit caused OOM kills and repeated job restarts.
 trivy:
   resources:
     requests: {cpu: 100m, memory: 512Mi}
     limits: {memory: 1Gi}
+  server:
+    podSecurityContext:
+      seccompProfile: {type: RuntimeDefault}
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities: {drop: ["ALL"]}
