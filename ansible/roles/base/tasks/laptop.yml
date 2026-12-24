@@ -58,11 +58,11 @@
     daemon_reload: true
 
 # SATA LPM with DIPM can cause BadCRC and CommWake errors on the SSD link.
-- name: Set SATA LPM boot parameters
+- name: Set SATA boot parameters
   ansible.builtin.copy:
     dest: /etc/default/grub.d/99-homelab.cfg
     content: |
-      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT ahci.mobile_lpm_policy=1"
+      GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT ahci.mobile_lpm_policy=1{{ " libata.force=" ~ sata_link_speed if sata_link_speed else "" }}"
     owner: root
     group: root
     mode: "0644"
